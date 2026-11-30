@@ -1,6 +1,47 @@
-import {state} from './ui.js';
-export async function connect(){}
-export async function reload(){}
-export async function accountPanel(){return '<p>Panel en preparación.</p>'}
-export async function accountAction(){throw Error('La autenticación se conecta en la segunda parte.')}
-export async function accountSubmit(){}
+import {$,esc,state,plans,btn,tg,link,select,input,form,modal,toast,checked,rpc,when} from './ui.js';
+import {render} from './app.js';
+let channel=null, refreshTimer;
+function need(){if(!state.db)throw Error('Para usar cuentas, inicia Supabase local siguiendo el README del proyecto.');if(!state.user){auth(false);return false}if(state.me?.status!=='activa')throw Error('Tu cuenta está '+(state.me?.status||'pendiente')+'.');return true}
+async function connect(){const config=await (await fetch('/config.json')).json();if(!config.key)return;
+ await new Promise((yes,no)=>{const s=document.createElement('script');s.src='/vendor/supabase.js';s.onload=yes;s.onerror=()=>no(Error('Ejecuta npm install para cargar el cliente local.'));document.head.append(s)});
+ state.db=window.supabase.createClient(config.url,config.key);
+ state.db.auth.onAuthStateChange((event)=>{if(['SIGNED_OUT','SIGNED_IN','USER_UPDATED'].includes(event)){clearTimeout(refreshTimer);refreshTimer=setTimeout(async()=>{try{await reload();if(!$('#dialog').open)await render()}catch(e){toast(e.message)}},150)}});
+}
+async function withUrls(items){if(!items.length)return [];const data=await checked(state.db.storage.from('portafolios').createSignedUrls(items.map(x=>x.path),600));return items.map((x,i)=>({...x,url:data[i]?.signedUrl||''}))}
+async function reload(){if(!state.db)return;const {data,error}=await state.db.auth.getSession();if(error)throw error;state.user=data.session?.user||null;state.me=state.user?await checked(state.db.from('accounts').select('*').eq('id',state.user.id).single()):null;
+ const rows=await rpc('directory');const media=await withUrls(rows.flatMap(x=>[...x.gallery,...x.stories]));const map=new Map(media.map(m=>[m.path,m]));state.profiles=rows.map(p=>({...p,gallery:p.gallery.map(x=>map.get(x.path)),stories:p.stories.map(x=>map.get(x.path)),cover:map.get(p.gallery[0].path).url}));state.preview=false;
+ state.favs=new Set(state.user?(await checked(state.db.from('favorites').select('target'))).map(x=>x.target):[]);
+ if(channel?.user!==state.user?.id){if(channel)await state.db.removeChannel(channel.ch);channel=null;if(state.user){const ch=state.db.channel('mi-cuenta-'+state.user.id).on('postgres_changes',{event:'UPDATE',schema:'public',table:'accounts',filter:'id=eq.'+state.user.id},async()=>{try{await reload();if(!$('#dialog').open)await render()}catch(e){toast(e.message)}}).subscribe();channel={user:state.user.id,ch}}}
+}
+function auth(register){modal(`<h2>${register?'Crea tu cuenta':'Iniciar sesión'}</h2>${!state.db?'<p class="sub">Vista previa. Conecta Supabase local para habilitar las cuentas.</p>':''}${form(register?'register':'login',input('Correo electrónico','email','','required autocomplete="email"','email')+input('Contraseña','password','',register?'required minlength="10" maxlength="128" autocomplete="new-password"':'required autocomplete="current-password"','password')+(register?input('Nombre o nombre artístico','name','','required maxlength="100"')+select('Tipo de cuenta','role',['cliente','creadora'])+'<label class="check"><input type="checkbox" name="adult" required>Declaro que tengo 18 años o más.</label>':''),register?'Registrarme':'Entrar')}${btn(register?'Ya tengo cuenta':'Crear una cuenta',register?'login':'register')}`)}
+async function accountAction(a,id){
+ if(a==='register'||a==='login'){auth(a==='register');return}
+ if(a==='logout'){await checked(state.db.auth.signOut());location.hash='inicio';await reload();await render();return}
+ if(!need())return;
+ if(a==='favorite'){if(id===state.user.id)throw Error('Elige el perfil de otra creadora.');const q=state.db.from('favorites');await checked(state.favs.has(id)?q.delete().eq('user_id',state.user.id).eq('target',id):q.insert({target:id}));await reload();const y=scrollY;await render();scrollTo(0,y);return}
+ if(a==='report'){modal(`<h2>Reportar perfil</h2>${form('report','<label>Motivo<textarea required minlength="3" maxlength="1000" name="reason"></textarea></label>','Enviar reporte',id)}`);return}
+ const p=state.me;
+ if(a==='edit'){modal(`<h2>Editar perfil</h2>${form('edit',input('Nombre artístico','name',p.name,'required maxlength="100"')+input('Ciudad','city',p.city,'required maxlength="90"')+input('Especialidad','specialty',p.specialty,'required maxlength="90"')+`<label>Biografía<textarea name="bio" maxlength="900">${esc(p.bio)}</textarea></label>`+input('Telegram de contacto (sin @)','contact',p.contact,'pattern="[A-Za-z0-9_]{5,32}"'),'Guardar perfil')}`);return}
+ if(['foto','historia','replace'].includes(a)){modal(`<h2>${a==='historia'?'Publicar historia':a==='replace'?'Cambiar foto':'Añadir foto'}</h2>${form(a,`<label>Archivo ${a==='historia'?'MP4 o WebM de 15–30 segundos':'JPG, PNG o WebP'}<input name="file" type="file" required accept="${a==='historia'?'video/mp4,video/webm':'image/jpeg,image/png,image/webp'}"></label>`,'Guardar',id)}`);return}
+ if(a==='remove'){modal(`<h2>¿Retirar este archivo?</h2>${form('remove','','Retirar del perfil',id)}`);return}
+ if(['verificar','activar','pausar','subir'].includes(a)){await rpc('creator_update',{task:a});await reload();await render();toast(a==='verificar'?'Solicitud registrada. Coordina la revisión por Telegram.':'Anuncio actualizado.')}
+}
+async function accountPanel(){const p=state.me;if(!p)return '<h2>Mi cuenta</h2>'+btn('Iniciar sesión','login');
+ if(p.status!=='activa')return `<h2>Cuenta ${esc(p.status)}</h2><p>${esc(p.last_reason)}</p>${tg()}`;
+ if(p.role==='cliente')return `<section class="section"><div class="kicker">Cuenta cliente</div><h1>${esc(p.name)}</h1><p>Guarda los portafolios que te interesen para tu próximo proyecto.</p>${link('Mis favoritos','favoritos','gold')}</section>`;
+ const [m,stats]=await Promise.all([checked(state.db.from('media').select('*').eq('owner_id',p.id).order('created_at')),rpc('my_stats')]);const media=await withUrls(m.filter(x=>x.kind==='foto'||new Date(x.ends_at)>Date.now()));const photos=media.filter(x=>x.kind==='foto'),current=new Date(p.expires_at)>Date.now(),visible=current&&p.published&&p.verification==='verificada'&&photos.length;
+ return `<section class="section"><div class="kicker">Panel de creadora</div><h1>${esc(p.name)}</h1><div class="dash"><div class="stack"><div class="box"><h3>Mi anuncio</h3><p>${visible?'Visible en el directorio':'Pausado'} · ${esc(p.verification)}</p><p>Plan: ${esc(p.plan||'Sin plan')} · inicio ${when(p.starts_at)} · vence ${when(p.expires_at)}</p>${p.last_reason?`<p>Última revisión: ${esc(p.last_reason)}</p>`:''}<div class="row">${btn('Editar perfil','edit')}${btn(visible?'Pausar':'Activar anuncio',visible?'pausar':'activar')}${visible?btn('Subir al inicio','subir'):''}${p.verification!=='verificada'?btn('Solicitar verificación','verificar'):''}</div><p>Coordina tu verificación y la activación del plan con administración.</p>${tg()}</div><div class="box"><h3>Estadísticas</h3><p>${stats.visits} visitas · ${stats.contacts} contactos</p>${link('Mis favoritos','favoritos')}</div></div><div class="stack"><div class="box"><h3>Galería · ${photos.length}/${plans[p.plan||'Básico'][1]}</h3><div class="gallery">${photos.map(x=>`<div><img src="${esc(x.url)}" alt="Foto de galería">${btn('Cambiar','replace',x.id)}${btn('Retirar','remove',x.id)}</div>`).join('')}</div>${btn('Añadir foto','foto')}</div><div class="box"><h3>Historias</h3><p>Hasta 4 al día. Visibles ${plans[p.plan||'Básico'][2]} horas con tu plan.</p>${media.filter(x=>x.kind==='historia').map(x=>`<div><video controls src="${esc(x.url)}"></video>${btn('Retirar','remove',x.id)}</div>`).join('')}${btn('Publicar historia','historia')}</div></div></div></section>`}
+async function picture(file){const bmp=await createImageBitmap(file);const max=state.me.extras.includes('Fotos HD')&&new Date(state.me.expires_at)>Date.now()?3000:1600;const ratio=Math.min(1,max/Math.max(bmp.width,bmp.height));const c=document.createElement('canvas');c.width=Math.max(1,Math.round(bmp.width*ratio));c.height=Math.max(1,Math.round(bmp.height*ratio));c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);bmp.close();return new Promise((yes,no)=>c.toBlob(x=>x?yes(x):no(Error('No se pudo leer la imagen.')),'image/jpeg',.92))}
+async function videoSeconds(file){const u=URL.createObjectURL(file);try{return await new Promise((yes,no)=>{const v=document.createElement('video');v.onloadedmetadata=()=>yes(v.duration);v.onerror=()=>no(Error('Video incompatible.'));v.src=u})}finally{URL.revokeObjectURL(u)}}
+async function accountSubmit(f){const b=Object.fromEntries(new FormData(f)),a=f.dataset.form,id=f.dataset.id;if(!state.db)throw Error('Primero conecta Supabase local con las instrucciones del README.');
+ if(a==='register'){const data=await checked(state.db.auth.signUp({email:b.email,password:b.password,options:{data:{name:b.name,role:b.role,adult:b.adult==='on'}}}));if(!data.session){toast('Revisa tu correo para confirmar el registro.');return}location.hash='panel';return}
+ if(a==='login'){await checked(state.db.auth.signInWithPassword({email:b.email,password:b.password}));location.hash='panel';return}
+ if(!need())return;
+ if(a==='report'){await checked(state.db.from('reports').insert({target:id,reason:b.reason}));toast('Reporte enviado.');return}
+ if(a==='edit'){await rpc('creator_update',{task:'perfil',payload:b});return}
+ const bucket=state.db.storage.from('portafolios');let old;if(a==='remove'||a==='replace'){old=(await checked(state.db.from('media').select('path').eq('id',id).single())).path}
+ if(a==='remove'){await rpc('creator_update',{task:'retirar',payload:{id}});await checked(bucket.remove([old]));return}
+ if(['foto','replace','historia'].includes(a)){let file=b.file,seconds=0;if(a==='historia'){seconds=await videoSeconds(file);if(!Number.isFinite(seconds)||seconds<15||seconds>30||file.size>24*1024*1024)throw Error('Elige un video de 15–30 segundos y hasta 24 MB.')}else file=await picture(file);
+ const ext=file.type==='video/webm'?'webm':file.type==='video/mp4'?'mp4':'jpg',path=state.user.id+'/'+crypto.randomUUID()+'.'+ext;await checked(bucket.upload(path,file,{contentType:file.type}));try{await rpc('creator_update',{task:'media',payload:{path,kind:a==='historia'?'historia':'foto',seconds,replace:a==='replace'?id:null}})}catch(e){await bucket.remove([path]);throw e}if(old)await checked(bucket.remove([old]));toast('Archivo guardado.')}
+}
+export {connect,reload,accountPanel,accountAction,accountSubmit,withUrls};

@@ -1,0 +1,1 @@
+{"name":"eleva-models","private":true,"type":"module","scripts":{"start":"node --env-file-if-exists=.env server.mjs","seed":"node --env-file-if-exists=.env scripts/seed.mjs","setup:local":"node scripts/setup-local.mjs"},"engines":{"node":">=24"},"dependencies":{"@supabase/supabase-js":"2.49.4","@fontsource/inter":"^5.2.0","@fontsource/playfair-display":"^5.2.0"}}

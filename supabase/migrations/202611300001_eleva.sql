@@ -23,6 +23,8 @@ begin
  return new;
 end $$;
 create trigger eleva_signup after insert on auth.users for each row execute function public.on_signup();
+create function public.sync_email() returns trigger language plpgsql security definer set search_path='' as $begin update public.accounts set email=new.email where id=new.id;return new;end $;
+create trigger eleva_email after update of email on auth.users for each row when(old.email is distinct from new.email) execute function public.sync_email();
 create function public.is_admin() returns boolean language sql stable security definer set search_path='' as $$select exists(select from public.accounts where id=auth.uid() and role='admin' and status='activa')$$;
 create function public.is_active() returns boolean language sql stable security definer set search_path='' as $$select exists(select from public.accounts where id=auth.uid() and status='activa')$$;
 create function public.is_creator() returns boolean language sql stable security definer set search_path='' as $$select exists(select from public.accounts where id=auth.uid() and status='activa' and role='creadora')$$;
@@ -71,7 +73,7 @@ begin
  when 'activar','subir' then
  if a.expires_at is null or a.expires_at<=now() or a.verification<>'verificada' or not exists(select from public.media where owner_id=a.id and kind='foto') then raise exception 'Falta plan vigente, verificación o foto';end if;
  select count(*) into n from public.activity where owner_id=a.id and kind='subida' and at>=today;
- if n>=case a.plan when 'Premium' then 24 when 'Estándar' then 12 else 6 end then raise exception 'Límite de subidas alcanzado';end if;
+ if n>=(case a.plan when 'Premium' then 24 when 'Estándar' then 12 else 6 end) then raise exception 'Límite de subidas alcanzado';end if;
  insert into public.activity(owner_id,kind) values(a.id,'subida');update public.accounts set published=true,bumped_at=now() where id=a.id;
  when 'media' then
  k:=payload->>'kind';object_path:=payload->>'path'; replace_id:=nullif(payload->>'replace','')::uuid;
@@ -117,7 +119,7 @@ begin
  f:=payload->>'field';v:=trim(coalesce(payload->>'value',''));
  if f is null or f not in ('name','city','bio','specialty','contact') then raise exception 'Campo inválido';end if;
  if f='name' and v='' then v:='Perfil moderado';end if;
- if length(v)>case when f='bio' then 900 else 100 end or (f='contact' and v !~ '^([a-zA-Z0-9_]{5,32})?$') then raise exception 'Texto inválido';end if;
+ if length(v)>(case when f='bio' then 900 else 100 end) or (f='contact' and v !~ '^([a-zA-Z0-9_]{5,32})?$') then raise exception 'Texto inválido';end if;
  execute format('update public.accounts set %I=$1 where id=$2',f) using v,target;
  when 'retirar medio' then delete from public.media where owner_id=target and id=(payload->>'id')::uuid returning path into media_path;if not found then raise exception 'Archivo inexistente';end if;log_details:=payload||jsonb_build_object('path',media_path);
  when 'resolver reporte' then update public.reports set status='resuelto' where id=(payload->>'id')::uuid and reports.target=a.id and status='abierto';if not found then raise exception 'Reporte ya procesado';end if;
@@ -130,3 +132,4 @@ grant execute on function public.is_admin(),public.is_active(),public.is_creator
 grant execute on function public.listed(uuid),public.file_unused(text),public.creator_update(text,jsonb),public.my_stats(),public.admin_change(uuid,text,text,jsonb) to authenticated;
 alter publication supabase_realtime add table public.accounts, public.reports, public.moderation_log;
 commit;
+

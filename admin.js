@@ -1,5 +1,38 @@
-export function adminPanel(){return ''}
-export function adminAction(){}
-export function adminSubmit(){}
-export function watchAdmin(){}
-export function stopAdmin(){}
+import {$,state,plans,extras,esc,btn,tg,select,input,form,modal,toast,when,rpc,checked} from './ui.js';
+import {withUrls} from './account.js';
+let ch=null,queued=false,filters={role:'Todos',plan:'Todos',status:'Todos'},accounts=[],reports=[],logs=[];
+const labels={name:'Nombre',city:'Ciudad',specialty:'Especialidad',bio:'Biografía',contact:'Telegram'};
+async function allRows(table){let rows=[];for(let start=0;;start+=500){const batch=await checked(state.db.from(table).select('*').order('created_at',{ascending:false}).order('id').range(start,start+499));rows.push(...batch);if(batch.length<500)return rows}}
+function filterField(t,k,opts){return select(t,k,['Todos',...opts],filters[k])}
+function table(){const rows=accounts.filter(p=>(filters.role==='Todos'||filters.role===p.role)&&(filters.plan==='Todos'||filters.plan===(p.plan||'Sin plan'))&&(filters.status==='Todos'||filters.status===p.status));
+return `<p class="sub">${rows.length} de ${accounts.length} cuentas</p>${rows.map(p=>`<article class="box"><div class="heading"><div><strong>${esc(p.name)}</strong><div>${esc(p.email)}</div></div>${btn('Gestionar','adminAccount',p.id)}</div><div class="sub">${esc(p.role)} · ${esc(p.status)} · ${esc(p.verification)} · ${esc(p.plan||'Sin plan')}</div>${p.plan?`<small>Desde ${when(p.starts_at)} hasta ${when(p.expires_at)}${new Date(p.expires_at)<=Date.now()?' · vencido':''}</small>`:''}</article>`).join('')||'<p>No hay coincidencias.</p>'}`}
+async function adminPanel(){if(state.me?.status!=='activa')return `<h2>Cuenta ${esc(state.me?.status)}</h2>${tg()}`;[accounts,reports,logs]=await Promise.all(['accounts','reports','moderation_log'].map(allRows));
+return `<section class="section"><div class="kicker">Administración</div><h1>Centro de control</h1>${btn('Cambiar mis credenciales','adminCredentials')}<p id="rtstatus" class="sub">Conectando actualizaciones en tiempo real…</p><div class="two"><div class="stack"><h2>Cuentas</h2><div id="adminfilters" class="three">${filterField('Rol','role',['cliente','creadora','admin'])}${filterField('Plan','plan',['Sin plan',...Object.keys(plans)])}${filterField('Estado','status',['activa','suspendida','bloqueada'])}</div><div id="accounts">${table()}</div></div><div class="stack"><section class="box"><h3>Reportes</h3>${reports.map(r=>`<div class="box"><strong>${esc(accounts.find(x=>x.id===r.target)?.name||'Perfil')}</strong><p>${esc(r.reason)}</p><small>${when(r.created_at)} · ${esc(r.status)}</small>${r.status==='abierto'?btn('Revisar','adminReport',r.id):''}</div>`).join('')||'<p>No hay reportes.</p>'}</section><section class="box"><h3>Registro de moderación</h3>${logs.map(l=>`<p><strong>${esc(l.action)}</strong> · ${esc(accounts.find(x=>x.id===l.target)?.name)}<br>${esc(l.reason)}<br><small>${when(l.created_at)} · ${esc(accounts.find(x=>x.id===l.admin_id)?.email)}</small></p>`).join('')||'<p>Las acciones de administración aparecerán aquí.</p>'}</section></div></div></section>`}
+document.addEventListener('change',e=>{if(!e.target.closest('#adminfilters'))return;filters[e.target.name]=e.target.value;$('#accounts').innerHTML=table()});
+async function refreshAdmin(){if(location.hash!=='#panel'||state.me?.role!=='admin'||state.me.status!=='activa')return;try{const content=await adminPanel();if(location.hash==='#panel'&&state.me?.role==='admin'&&!$('#dialog').open){$('#main').innerHTML=content;const el=$('#rtstatus');if(el)el.textContent='Cuentas sincronizadas'}}catch(e){toast(e.message)}}
+function stopAdmin(){if(ch){state.db.removeChannel(ch);ch=null}}
+function watchAdmin(){if(ch||!state.db||state.me?.status!=='activa')return;ch=state.db.channel('administracion');for(const table of ['accounts','reports','moderation_log'])ch.on('postgres_changes',{event:'*',schema:'public',table},()=>{if(!queued){queued=true;setTimeout(()=>{queued=false;refreshAdmin()},100)}});ch.subscribe(s=>{const el=$('#rtstatus');if(s==='SUBSCRIBED')refreshAdmin();if(el)el.textContent=s==='SUBSCRIBED'?'Actualizaciones en tiempo real activas':s==='CHANNEL_ERROR'?'Conexión en tiempo real interrumpida':s})}
+const reason='<label>Motivo de la acción<textarea name="reason" minlength="3" maxlength="1000" required></textarea></label>';
+async function adminAction(a,id){if(state.me?.role!=='admin'||state.me.status!=='activa')throw Error('Se requiere administración activa.');
+ if(a==='adminCredentials'){modal('<h2>Cambiar mis credenciales</h2>'+form('adminCredentials',input('Correo de acceso','email',state.me.email,'required','email')+input('Nueva contraseña (opcional)','password','','minlength="10" maxlength="128" autocomplete="new-password"','password'),'Actualizar mi acceso'));return}
+ if(a==='adminReport'){const r=reports.find(x=>x.id===id);modal(`<h2>Revisar reporte</h2><p>${esc(r.reason)}</p>${btn('Inspeccionar perfil','adminAccount',r.target)}${form('adminReport',reason,'Marcar resuelto',id)}`);return}
+ const p=accounts.find(x=>x.id===id);if(!p)throw Error('Cuenta no encontrada.');
+ if(a==='adminAccount'){const media=p.role==='creadora'?await withUrls(await checked(state.db.from('media').select('*').eq('owner_id',id).order('created_at'))):[];
+ modal(`<div class="kicker">${esc(p.role)} · ${esc(p.status)}</div><h2>${esc(p.name)}</h2><p>${esc(p.email)}</p><p>Verificación: ${esc(p.verification)} · ${esc(p.plan||'Sin plan')}<br>Inicio ${when(p.starts_at)} · vence ${when(p.expires_at)}</p><div class="row">${p.role==='creadora'?btn('Plan y extras','adminPlan',id)+btn('Verificación','adminVerify',id):''}${p.id!==state.user.id?btn('Estado de cuenta','adminStatus',id):''}${btn('Moderar texto','adminText',id)}</div><h3>Contenido</h3>${Object.entries(labels).map(([k,l])=>`<p><b>${l}:</b> ${esc(p[k])}</p>`).join('')}${media.map(m=>`<div class="box">${m.kind==='foto'?`<img src="${esc(m.url)}" alt="Foto para revisión">`:`<video controls src="${esc(m.url)}"></video>`}${form('adminMedia',`<input type="hidden" name="media" value="${m.id}"><input type="hidden" name="path" value="${esc(m.path)}">`+reason,'Retirar '+m.kind,id)}</div>`).join('')}`);return}
+ let fields='',title='';
+ if(a==='adminPlan'){title='Administrar plan';fields=select('Acción','task',['asignar','renovar','quitar'])+select('Plan','plan',Object.keys(plans),p.plan)+Object.keys(extras).map(x=>`<label class="check"><input type="checkbox" name="extras" value="${esc(x)}" ${p.extras.includes(x)?'checked':''}>${x} · S/ ${extras[x]}</label>`).join('')}
+ if(a==='adminVerify'){title='Verificación por Telegram';fields=select('Resultado','task',['verificada','rechazada'])}
+ if(a==='adminStatus'){title='Estado de cuenta';fields=select('Nuevo estado','task',['activa','suspendida','bloqueada'],p.status)}
+ if(a==='adminText'){title='Moderar texto';fields=`<label>Campo<select name="field">${Object.entries(labels).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select></label><label>Texto nuevo (vacío para retirar)<textarea name="value" maxlength="900">${esc(p.name)}</textarea></label>`}
+ modal(`<h2>${title}</h2><p>${esc(p.name)}</p>${form(a,fields+reason,'Guardar acción',id)}`);if(a==='adminText')$('#body select').onchange=e=>$('#body textarea[name=value]').value=p[e.target.value]||''
+}
+async function adminSubmit(f){const data=new FormData(f),b=Object.fromEntries(data),a=f.dataset.form;let target=f.dataset.id,task=b.task,payload={};if(a==='adminCredentials'){const updates={};if(b.email!==state.me.email)updates.email=b.email;if(b.password)updates.password=b.password;if(!Object.keys(updates).length)throw Error('Introduce una nueva contraseña o correo.');await checked(state.db.auth.updateUser(updates));toast('Cambio solicitado. Si cambiaste el correo, revisa el buzón local de Supabase.');return}
+ if(a==='adminReport'){target=reports.find(x=>x.id===target).target;task='resolver reporte';payload={id:f.dataset.id}}
+ if(a==='adminMedia'){task='retirar medio';payload={id:b.media}}
+ if(a==='adminPlan')payload={plan:b.plan,extras:data.getAll('extras')};
+ if(a==='adminText'){task='editar texto';payload={field:b.field,value:b.value}}
+ await rpc('admin_change',{target,task,reason:b.reason,payload});if(a==='adminMedia')await checked(state.db.storage.from('portafolios').remove([b.path]));toast('Acción guardada en el registro.')
+}
+export {adminPanel,adminAction,adminSubmit,watchAdmin,stopAdmin};
+
+

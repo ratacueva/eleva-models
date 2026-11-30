@@ -30,7 +30,11 @@ document.addEventListener('submit',async e=>{const f=e.target;if(!f.dataset.form
 $('#theme').onclick=()=>{const t=document.documentElement.dataset.theme==='dark'?'light':'dark';document.documentElement.dataset.theme=t;localStorage.setItem('eleva-theme',t);nav()};
 $('#close').onclick=close;
 addEventListener('scroll',()=>{$('header').classList.toggle('scrolled',scrollY>8);if(!reduced.matches&&scrollY<800)$('.hero')?.style.setProperty('--offset',Math.min(18,scrollY*.07)+'px')},{passive:true});
-addEventListener('hashchange',async()=>{close();await render();let id=location.hash.slice(8);if(location.hash.startsWith('#perfil/')&&state.db&&!state.preview&&!id.startsWith('muestra'))rpc('track_profile',{target:id,kind:'visit'}).catch(()=>{})});
+addEventListener('hashchange',async()=>{close();if(state.db){try{await reload()}catch(e){toast(e.message)}}await render();let id=location.hash.slice(8);if(location.hash.startsWith('#perfil/')&&state.db&&!state.preview&&!id.startsWith('muestra'))rpc('track_profile',{target:id,kind:'visit'}).catch(()=>{})});
+// Refresh expiring signed links and listings while the directory stays open.
+setInterval(async()=>{if(document.hidden||$('#dialog').open||!state.db||$('#site').hidden||location.hash==='#panel')return;
+ const y=scrollY;try{await reload();await render();scrollTo(0,y)}catch(e){toast(e.message)}},60000);
 async function openSite(){sessionStorage.setItem('eleva-adult','yes');$('#gate').hidden=true;$('#site').hidden=false;state.profiles=previews;await render();try{await connect();await reload();await render()}catch(e){toast(e.message)}}
 $('#adult').onclick=openSite;if(sessionStorage.getItem('eleva-adult')==='yes')openSite();else $('#gate').hidden=false;
 export {render};
+

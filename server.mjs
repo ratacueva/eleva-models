@@ -17,4 +17,22 @@ const server=http.createServer(async(req,res)=>{
  }catch{res.writeHead(404);res.end()}
 });
 const open=process.argv.includes('--abrir');
-server.listen(Number(process.env.PORT||4174),'127.0.0.1',()=>{const url='http://127.0.0.1:'+server.address().port;console.log('ELEVA.models · '+url);if(open&&process.platform==='win32')spawn('explorer.exe',[url],{windowsHide:true}).unref()});
+const host = '127.0.0.1';
+const preferredPort = Number(process.env.PORT || 4174);
+let usingFallback = false;
+server.on('error', error => {
+ if (error.code === 'EADDRINUSE' && !usingFallback) {
+  usingFallback = true;
+  console.log('El puerto ' + preferredPort + ' está ocupado. Buscando uno libre…');
+  server.listen(0, host);
+  return;
+ }
+ console.error('No se pudo iniciar ELEVA.models:', error.message);
+ process.exitCode = 1;
+});
+server.once('listening', () => {
+ const url = 'http://' + host + ':' + server.address().port;
+ console.log('ELEVA.models · ' + url);
+ if (open && process.platform === 'win32') spawn('explorer.exe', [url], {windowsHide:true}).unref();
+});
+server.listen(preferredPort, host);

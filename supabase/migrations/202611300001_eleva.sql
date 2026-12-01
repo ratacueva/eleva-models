@@ -23,7 +23,12 @@ begin
  return new;
 end $$;
 create trigger eleva_signup after insert on auth.users for each row execute function public.on_signup();
-create function public.sync_email() returns trigger language plpgsql security definer set search_path='' as $begin update public.accounts set email=new.email where id=new.id;return new;end $;
+create function public.sync_email() returns trigger language plpgsql security definer set search_path='' as $$
+begin
+ update public.accounts set email=new.email where id=new.id;
+ return new;
+end;
+$$;
 create trigger eleva_email after update of email on auth.users for each row when(old.email is distinct from new.email) execute function public.sync_email();
 create function public.is_admin() returns boolean language sql stable security definer set search_path='' as $$select exists(select from public.accounts where id=auth.uid() and role='admin' and status='activa')$$;
 create function public.is_active() returns boolean language sql stable security definer set search_path='' as $$select exists(select from public.accounts where id=auth.uid() and status='activa')$$;

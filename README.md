@@ -65,3 +65,9 @@ Aplica las migraciones pendientes con `supabase migration up --local`. Las fotos
 Agrega `OPENAI_API_KEY` al archivo local `.env` que usa el servidor y reinicia con `npm start`. Opcionalmente configura `OPENAI_MODERATION_MODEL` (por defecto `gpt-4o-mini`). El servidor valida la sesión con Supabase, rechaza números y envía únicamente el texto del comentario a OpenAI para revisar números escritos u ocultos y datos personales. Si el clasificador no responde, el comentario queda sin publicar. Las claves privadas solo se usan en el servidor.
 
 Los checks de membresía corresponden al plan vigente de los perfiles publicados. Los perfiles de muestra ilustran los tres colores. Las historias de muestra guardan su corazón en el navegador. El chat y las reacciones de «Probar en vivo» duran lo que dura la vista previa.
+
+## Directorio, publicaciones y panel
+
+Aplica la migración pendiente con `npx.cmd supabase db push --remote` desde una copia vinculada al proyecto. Para vincular una copia recién extraída, usa `npx.cmd supabase link`. Conserva el archivo privado `.env` de tu instalación. Los borradores son privados y la publicación vuelve a comprobar el cupo del plan.
+
+Las fechas del calendario y del vencimiento se muestran en horario peruano. El aviso de vencimiento se importa al calendario personal como archivo ICS. Las estadísticas de aperturas y visitas que terminaron en contacto comienzan con esta versión. Las preferencias de estilos, la guía, los perfiles visitados y el estado de las historias se guardan por cuenta en el navegador. Los bloqueos y las interacciones con perfiles publicados se guardan en Supabase.

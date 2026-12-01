@@ -1,0 +1,35 @@
+begin;
+create extension if not exists pgtap with schema extensions;
+set search_path=public,extensions;
+select no_plan();
+insert into auth.users(id,email,raw_user_meta_data,raw_app_meta_data) values
+ ('10000000-0000-4000-8001-000000000001','client@eleva.example','{"adult":true}','{}'),
+ ('10000000-0000-4000-8001-000000000002','creator@eleva.example','{"role":"creadora","adult":true}','{}');
+insert into media(id,owner_id,kind,path) values('10000000-0000-4000-8001-000000000003','10000000-0000-4000-8001-000000000002','foto','example.jpg');
+update accounts set plan='Básico',verification='verificada',published=true,expires_at=now()+interval '7 days' where role='creadora' and email='creator@eleva.example';
+set local role authenticated;
+set local request.jwt.claim.sub='10000000-0000-4000-8001-000000000002';
+select public.choose_photo('10000000-0000-4000-8001-000000000003','cover');
+select public.choose_photo('10000000-0000-4000-8001-000000000003','pin');
+insert into open_slots(day,period,urgent) values(current_date+1,'Tarde',true);
+select ok(exists(select from directory_discovery() d where d->>'directory_cover'=d->>'pinned_photo' and jsonb_array_length(d->'slots')=1),'Portada, foto fijada y cupo públicos');
+set local request.jwt.claim.sub='10000000-0000-4000-8001-000000000001';
+select react_photo('10000000-0000-4000-8001-000000000003','like',true);
+select react_photo('10000000-0000-4000-8001-000000000003','like',true);
+select react_photo('10000000-0000-4000-8001-000000000003','save',true);
+select open_photo('10000000-0000-4000-8001-000000000003');
+select visit_session('10000000-0000-4000-8001-000000000002','10000000-0000-4000-8001-000000000004',false);
+select visit_session('10000000-0000-4000-8001-000000000002','10000000-0000-4000-8001-000000000004',true);
+select visit_session('10000000-0000-4000-8001-000000000002','10000000-0000-4000-8001-000000000004',true);
+select is((select count(*) from publication_stats()),0::bigint,'Estadísticas privadas');
+set local request.jwt.claim.sub='10000000-0000-4000-8001-000000000002';
+select ok((select opens=1 and likes=1 and saves=1 from publication_stats()),'Aperturas, likes únicos y guardados');
+select is(contact_funnel(),'{"visits":1,"contacts":1}'::jsonb,'Conversión sin duplicados');
+insert into account_blocks(target) values('10000000-0000-4000-8001-000000000001');
+set local request.jwt.claim.sub='10000000-0000-4000-8001-000000000001';
+select throws_ok($$select react_photo('10000000-0000-4000-8001-000000000003','shot',true)$$,'P0001','Acción no disponible','Bloqueo de reacciones');
+select ok(not exists(select from directory_discovery() d where d->>'id'='10000000-0000-4000-8001-000000000002'),'Directorio respeta el bloqueo');
+reset role;
+select throws_ok($$select approved_photo_comment('10000000-0000-4000-8001-000000000003','10000000-0000-4000-8001-000000000001','Excelente')$$,'P0001','Esta interacción no está disponible','Bloqueo aplicado al escribir el comentario');
+select * from finish();
+rollback;

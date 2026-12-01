@@ -1,3 +1,4 @@
+import {playStory} from './stories.js';
 import {state,esc,btn,modal,rpc} from './ui.js';
 import {previews} from './preview.js';
 import {accountAction} from './account.js';
@@ -7,16 +8,7 @@ export function storyProfiles(){
  return [...real.sort((a,b)=>Number(b.extras.includes('Historia TOP'))-Number(a.extras.includes('Historia TOP'))),...previews.filter(p=>p.stories.length)];
 }
 
-function story(id,index=0){
- const p=storyProfiles().find(p=>p.id===id);
- const item=p?.stories[index];
- if(!item)return;
- const key='eleva-story-'+item.id,liked=localStorage.getItem(key)==='yes';
- modal(`<div class="kicker">${p.demo?'Historia de muestra':'Historia'} · ${index+1}/${p.stories.length}</div>
- <h2>${esc(p.name)}</h2>${p.demo?`<img class="portrait" alt="Historia de ${esc(p.name)}" src="${esc(item.url)}">`:`<video src="${esc(item.url)}" playsinline controls autoplay></video>`}
- <div class="row">${btn(liked?'♥ Te gusta':'♡ Me gusta','storyLike',item.id).replace('type="button"',`aria-pressed="${liked}" type="button"`)}
- ${p.stories.length>1?btn('Siguiente →','storyNext',id+':'+((index+1)%p.stories.length)):''}</div>`);
-}
+function story(id,index=0){playStory(storyProfiles().find(p=>p.id===id),index);}
 
 function live(){
  modal(`<div class="kicker">Vista previa · chat de prueba</div><h2>Desde el estudio</h2>
@@ -41,14 +33,14 @@ async function photo(id){
  const found=findPhoto(id);if(!found)return;
  const {p,m}=found,seq=++request;
  modal(`<div data-open-photo="${esc(id)}" aria-live="polite">Cargando foto…</div>`);
- const d=p.demo?{likes:0,reposts:0,comments:[]}:await rpc('photo_detail',{target:id});
+ const d=p.demo?{likes:0,reposts:0,comments:[]}:await rpc('photo_social',{target:id});
  if(seq!==request||!document.querySelector('#dialog[open] [data-open-photo]'))return;
  if(!d){modal('<p>Foto no disponible.</p>');return;}
  const reaction=(kind,label,on,count)=>p.demo&&state.db?'':btn(label+' '+count,kind,id).replace('type="button"',`aria-pressed="${!!on}" type="button"`);
  modal(`<div class="kicker">${p.demo?'Publicación de muestra':'Publicación'}</div><h2>${esc(p.name)}</h2>
- <img class="portrait" src="${esc(m.url)}" alt="Fotografía de ${esc(p.name)}">
- <div class="row">${reaction('photoLike',d.liked?'♥ Te gusta':'♡ Me gusta',d.liked,d.likes)}${reaction('photoRepost',d.reposted?'↻ Reposteada':'↻ Repost',d.reposted,d.reposts)}</div>
- <h3>💬 Comentarios</h3>${d.comments.map(c=>`<p class="comment"><b>${esc(c.name)}</b> ${esc(c.body)}</p>`).join('')||'<p class="sub">Aún no hay comentarios.</p>'}
+ <img class="portrait touch-photo" data-double-like="${esc(id)}" src="${esc(m.url)}" alt="Fotografía de ${esc(p.name)}">
+ <div class="row">${reaction('photoLike',d.liked?'♥ Te gusta':'♡ Me gusta',d.liked,d.likes)}${reaction("photoStyle","✨ Qué estilo",d.mine?.includes("style"),d.counts?.style||0)}${reaction("photoShot","📸 Gran toma",d.mine?.includes("shot"),d.counts?.shot||0)}${reaction("photoSave","Guardar",d.mine?.includes("save"),d.counts?.save||0)}${reaction('photoRepost',d.reposted?'↻ Reposteada':'↻ Repost',d.reposted,d.reposts)}</div>
+ <h3>💬 Comentarios</h3>${d.comments.map(c=>`<p class="comment"><b>${esc(c.name)}</b> ${esc(c.body)} ${c.appreciated?"♥ Reconocido por la autora":""} ${state.user?.id===p.id?btn(c.appreciated?"Quitar corazón":"Dar corazón","commentHeart",id+"|"+c.actor+"|"+Number(!c.appreciated)):""} ${state.user&&state.user.id!==c.actor?btn("Bloquear cuenta","blockAccount",c.actor,"model-text"):""}</p>`).join('')||'<p class="sub">Aún no hay comentarios.</p>'}
  ${p.demo&&state.db?'<p class="sub">Puedes reaccionar y comentar en las fotos de perfiles publicados.</p>':!state.user?btn('Iniciar sesión para comentar','login'):d.commented?'<p>Ya comentaste esta publicación.</p>':`<form data-form="photoComment" data-id="${esc(id)}"><label>Tu comentario<textarea required name="message" rows="2" aria-describedby="comment-help"></textarea></label><small id="comment-help">Uno por foto · máximo 200 caracteres. Evita números y datos personales. Una IA revisará el texto.</small><button class="gold">Publicar</button><span class="bad" role="alert"></span></form>`}`);
 }
 
@@ -72,11 +64,12 @@ export async function socialAction(a,id,b){
  }
  case 'live':live();return;
  case 'liveEmoji':liveLine(id);return;
- case 'photo':await photo(id);return;
- case 'photoLike':case 'photoRepost':
+ case 'photo':if(!findPhoto(id)?.p.demo)await rpc('open_photo',{target:id});await photo(id);return;
+ case 'commentHeart':{const [target,author_id,on]=id.split('|');await rpc('heart_comment',{target,author_id,enabled:on==='1'});await photo(target);return;}
+ case 'photoLike':case 'photoStyle':case 'photoShot':case 'photoSave':case 'photoRepost':
   if(!state.user){await accountAction('login');return;}
   b.disabled=true;
-  try{await rpc('react_photo',{target:id,reaction:a==='photoLike'?'like':'repost',enabled:b.getAttribute('aria-pressed')!=='true'});
+  try{await rpc('react_photo',{target:id,reaction:({photoLike:'like',photoRepost:'repost',photoStyle:'style',photoShot:'shot',photoSave:'save'})[a],enabled:b.getAttribute('aria-pressed')!=='true'});
    if(b.isConnected && document.querySelector('#dialog').open)await photo(id);
   }finally{b.disabled=false;}
  }
@@ -92,3 +85,17 @@ export async function socialSubmit(f){
  if(!response.ok)throw Error((await response.json()).message);
  if(f.isConnected && document.querySelector('#dialog').open)await photo(f.dataset.id);
 }
+
+let lastTap={};
+document.addEventListener('pointerup',event=>{
+ const img=event.target.closest('[data-double-like]');if(!img)return;
+ const id=img.dataset.doubleLike,t=performance.now();
+ if(lastTap.id===id&&t-lastTap.time<360){
+  const button=document.querySelector('#dialog [data-action="photoLike"]');
+  if(button&&!button.disabled){
+   img.animate([{opacity:.55},{opacity:1}],{duration:220});
+   if(button.getAttribute('aria-pressed')!=='true')button.click();
+  }
+  lastTap={};
+ }else lastTap={id,time:t};
+});

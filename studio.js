@@ -24,15 +24,27 @@ export async function draftShelf(){
  const drafts=await withUrls(rows);
  return `<section class="box"><h3>Borradores privados</h3>${btn('Preparar una foto','draftUpload')}<div class="gallery">${drafts.map(d=>`<div><img src="${esc(d.url)}" alt="Borrador privado">${btn('Publicar foto','draftPublish',d.id)}${btn('Descartar','draftDelete',d.id)}</div>`).join('')}</div></section>`;
 }
+let statPeriod='7',statSort='opens';
+async function analytics(photos){
+ const data=await rpc('creator_analytics',{period:statPeriod}),days=data.days||[];
+ const visits=days.reduce((n,d)=>n+d.visits,0),contacts=days.reduce((n,d)=>n+d.contacts,0),delta=visits-data.previous,max=Math.max(1,...days.map(d=>d.visits));
+ const points=days.map((d,i)=>[6+i*288/Math.max(1,days.length-1),84-d.visits*72/max].join(',')).join(' ');
+ const ranked=[...data.photos].sort((a,b)=>b[statSort]-a[statSort]||a.id.localeCompare(b.id));
+ const selector=(choices,selected,action)=>choices.map(([k,label])=>btn(label,action,k).replace('type="button"',`aria-pressed="${selected===k}" type="button"`)).join('');
+ return `<section class="box"><h3>Del perfil al contacto</h3><div class="row">${selector([['7','7 días'],['30','30 días'],['mes','Este mes']],statPeriod,'statsPeriod')}</div>
+ <div class="ops-cards">${[['Visitas al perfil',visits],['Pulsaron Contactar',contacts],['Porcentaje de contacto',(visits?Math.round(contacts/visits*100):0)+'%']].map(([t,n])=>`<div class="ops-count"><strong>${n}</strong>${t}</div>`).join('')}</div>
+ <p>${delta>=0?'+':''}${delta} visitas frente a los ${days.length} días anteriores.</p>
+ <svg class="trend" viewBox="0 0 300 96" role="img" aria-label="Tendencia diaria de visitas"><path d="M6 84H294" fill="none" stroke="currentColor" opacity=".25"/><polyline points="${points}" fill="none" stroke="currentColor" stroke-width="2.5"/></svg>
+ <small>${esc(days[0]?.day)} — ${esc(days.at(-1)?.day)} · Hora de Perú</small>
+ <details><summary>Ver cifras diarias</summary>${days.map(d=>`<p>${esc(d.day)} · ${d.visits} visitas · ${d.contacts} pulsaron Contactar</p>`).join('')}</details>
+ ${visits?'':`<p>Verás datos cuando alguien abra tu perfil publicado. Cada visita cuenta una vez.</p>${btn('Ver mi perfil público','ownPreview')}`}</section>
+ <section class="box"><h3>Ranking de publicaciones</h3><div class="row">${selector([['opens','Aperturas'],['likes','Likes'],['saves','Guardados']],statSort,'statsSort')}</div>${ranked.map((r,i)=>{const p=photos.find(x=>x.id===r.id);return p?`<article class="ops-row"><img class="case-thumb" src="${esc(p.url)}" alt="Foto en posición ${i+1}"><div><strong>Puesto ${i+1}</strong><p>${r.opens} aperturas · ${r.likes} likes · ${r.saves} guardados</p></div>${btn('Usar como portada','cover',p.id)}</article>`:''}).join('')||'<p>Añade tu primera foto para medir su rendimiento.</p>'}<small>Likes y guardados vigentes añadidos en el periodo. Visitas y aperturas con fecha desde esta actualización.</small></section>`;
+}
 export async function creatorTools(p,photos,tab){
  if(tab==='borradores')return draftShelf();
  if(tab==='disponibilidad'){const days=await slots();return `<section class="box"><h3>Mi disponibilidad</h3>${form('addSlot',`<label>Fecha en Perú<input name="day" type="date" min="${limaDay()}" required></label><label>Franja<select name="period">${['Día completo','Mañana','Tarde','Noche'].map(t=>'<option>'+t+'</option>').join('')}</select></label><label class="check"><input type="checkbox" name="urgent">⚡ Anunciar cupo de última hora</label>`,'Añadir disponibilidad')}
  ${days.map(d=>`<p>${d.urgent?'⚡ ':''}${esc(d.day)} · ${esc(d.period)} ${btn('Retirar','removeSlot',d.day+'|'+d.period)}</p>`).join('')}</section>`;}
- if(tab==='estadisticas'){
-  const [rank,conversion]=await Promise.all([rpc('publication_stats'),rpc('contact_funnel')]);
-  return `<section class="box"><h3>Rendimiento de mis fotos</h3><div class="gallery">${photos.map(p=>{const x=rank.find(r=>r.photo===p.id);return `<div><img src="${esc(p.url)}" alt="Foto analizada"><small>${x?.opens||0} aperturas · ${x?.likes||0} likes · ${x?.saves||0} guardados</small></div>`;}).join('')}</div>
- <h3>Del perfil al contacto</h3><p>${conversion.contacts} de ${conversion.visits} visitas usaron Contactar · ${conversion.visits?Math.round(100*conversion.contacts/conversion.visits):0}%</p><small>Medido desde esta actualización. Cada visita cuenta una vez.</small></section>`;
- }
+ if(tab==='estadisticas')return analytics(photos);
  const limit=plans[p.plan||'Básico'][1];
  return `<section class="box"><h3>Mi portafolio</h3><p>Usaste ${photos.length} de ${limit} fotos</p><progress aria-label="Fotos utilizadas" value="${photos.length}" max="${limit}"></progress><div class="row">${btn('Vista previa pública','ownPreview')}${btn('Comparar planes','planCompare')}${p.expires_at&&Date.parse(p.expires_at)>Date.now()?btn('Recordarme el vencimiento','expiryReminder'):''}</div><small>Vencimiento en Perú · ${when(p.expires_at)}</small></section>`;
 }
@@ -42,10 +54,12 @@ function reminder(){
  const file=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//ELEVA//Planes//ES','BEGIN:VEVENT','UID:'+state.user.id+'-'+end.getTime()+'@eleva','DTSTAMP:'+stamp(new Date()),'DTSTART:'+stamp(end),'SUMMARY:Vence tu membresía ELEVA','BEGIN:VALARM','TRIGGER:-P1D','ACTION:DISPLAY','DESCRIPTION:Tu plan vence mañana','END:VALARM','END:VEVENT','END:VCALENDAR',''].join('\r\n');
  const url=URL.createObjectURL(new Blob([file],{type:'text/calendar;charset=utf-8'})),a=document.createElement('a');a.href=url;a.download='recordatorio-eleva.ics';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);toast('Abre el archivo en tu calendario para activar el aviso.');
 }
-export const studioActions=['welcomeDone','welcomeShow','ownPreview','planCompare','expiryReminder','cover','pin','draftUpload','draftPublish','draftDelete','removeSlot','blockAccount','unblockAccount'];
+export const studioActions=['statsPeriod','statsSort','welcomeDone','welcomeShow','ownPreview','planCompare','expiryReminder','cover','pin','draftUpload','draftPublish','draftDelete','removeSlot','blockAccount','unblockAccount'];
 export async function studioAction(a,id){
  const p=state.me;
  switch(a){
+ case 'statsPeriod':statPeriod=id;await render();return;
+ case 'statsSort':statSort=id;await render();return;
  case 'welcomeDone':localStorage.setItem(onboardingKey(),'yes');break;
  case 'welcomeShow':localStorage.removeItem(onboardingKey());break;
  case 'expiryReminder':reminder();return;

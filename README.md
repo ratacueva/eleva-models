@@ -71,3 +71,9 @@ Los checks de membresía corresponden al plan vigente de los perfiles publicados
 Aplica la migración pendiente con `npx.cmd supabase db push --remote` desde una copia vinculada al proyecto. Para vincular una copia recién extraída, usa `npx.cmd supabase link`. Conserva el archivo privado `.env` de tu instalación. Los borradores son privados y la publicación vuelve a comprobar el cupo del plan.
 
 Las fechas del calendario y del vencimiento se muestran en horario peruano. El aviso de vencimiento se importa al calendario personal como archivo ICS. Las estadísticas de aperturas y visitas que terminaron en contacto comienzan con esta versión. Las preferencias de estilos, la guía, los perfiles visitados y el estado de las historias se guardan por cuenta en el navegador. Los bloqueos y las interacciones con perfiles publicados se guardan en Supabase.
+
+## Administración y estadísticas por periodo
+
+Aplica la migración de operaciones con Actualizar-Supabase.cmd. Desde el editor SQL privado del proyecto reserva el puesto 1 o 2 con `select public.reserve_admin_seat(1::smallint, 'correo-del-administrador@example.org');`. Usa exclusivamente direcciones designadas por el propietario. El segundo puesto puede reservarse más adelante. El titular se registra o entra con su cuenta, abre Mi panel → Privacidad → Verificar acceso administrativo por correo y sigue el enlace. Configura la URL de la web como redirección permitida en Supabase Auth. El acceso se vincula al ID de usuario después de verificar el enlace. Las credenciales del servidor nunca se introducen en la página.
+
+La caducidad de suspensiones se comprueba cada minuto con pg_cron. La reactivación permite acceder al panel y volver a publicar un anuncio que cumpla los requisitos. Los periodos estadísticos usan días de Perú. Las sesiones antiguas sin fecha se mantienen en los totales históricos.

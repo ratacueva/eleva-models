@@ -10,7 +10,7 @@ async function connect(){const config=await (await fetch('/config.json')).json()
  state.db.auth.onAuthStateChange((event)=>{if(['SIGNED_OUT','SIGNED_IN','USER_UPDATED'].includes(event)){clearTimeout(refreshTimer);refreshTimer=setTimeout(async()=>{try{await reload();if(!$('#dialog').open)await render()}catch(e){toast(e.message)}},150)}});
 }
 async function withUrls(items){if(!items.length)return [];const data=await checked(state.db.storage.from('portafolios').createSignedUrls(items.map(x=>x.path),600));return items.map((x,i)=>({...x,url:data[i]?.signedUrl||''}))}
-async function reload(){if(!state.db)return;const {data,error}=await state.db.auth.getSession();if(error)throw error;state.user=data.session?.user||null;state.me=state.user?await checked(state.db.from('accounts').select('*').eq('id',state.user.id).single()):null;
+async function reload(){if(!state.db)return;const {data,error}=await state.db.auth.getSession();if(error)throw error;state.user=data.session?.user||null;if(state.user)await rpc('claim_admin_seat');state.me=state.user?await checked(state.db.from('accounts').select('*').eq('id',state.user.id).single()):null;
  const rows=await rpc('directory_discovery');const media=await withUrls(rows.flatMap(x=>[...x.gallery,...x.stories]));const map=new Map(media.map(m=>[m.path,m]));state.profiles=rows.length?rows.map(p=>({...p,gallery:p.gallery.map(x=>map.get(x.path)),stories:p.stories.map(x=>map.get(x.path)),cover:map.get((p.gallery.find(m=>m.id===p.directory_cover)||p.gallery[0]).path).url})):previews;state.preview=rows.length===0;
  state.favs=new Set(state.user?(await checked(state.db.from('favorites').select('target'))).map(x=>x.target):[]);
  if(channel?.user!==state.user?.id){if(channel)await state.db.removeChannel(channel.ch);channel=null;if(state.user){const ch=state.db.channel('mi-cuenta-'+state.user.id).on('postgres_changes',{event:'UPDATE',schema:'public',table:'accounts',filter:'id=eq.'+state.user.id},async()=>{try{await reload();if(!$('#dialog').open)await render()}catch(e){toast(e.message)}}).subscribe();channel={user:state.user.id,ch}}}
@@ -18,6 +18,7 @@ async function reload(){if(!state.db)return;const {data,error}=await state.db.au
 function auth(register){modal(`<h2>${register?'Crea tu cuenta':'Iniciar sesión'}</h2>${!state.db?'<p class="sub">Vista previa. Conecta Supabase local para habilitar las cuentas.</p>':''}${form(register?'register':'login',input('Correo electrónico','email','','required autocomplete="email"','email')+input('Contraseña','password','',register?'required minlength="10" maxlength="128" autocomplete="new-password"':'required autocomplete="current-password"','password')+(register?input('Nombre o nombre artístico','name','','required maxlength="100"')+select('Tipo de cuenta','role',['cliente','creadora'])+'<label class="check"><input type="checkbox" name="adult" required>Declaro que tengo 18 años o más.</label>':''),register?'Registrarme':'Entrar')}${btn(register?'Ya tengo cuenta':'Crear una cuenta',register?'login':'register')}`)}
 async function accountAction(a,id){
  if(a==='register'||a==='login'){auth(a==='register');return}
+ if(a==='adminEmailProof'){if(!state.user)throw Error('Inicia sesión primero');await checked(state.db.auth.signInWithOtp({email:state.user.email,options:{shouldCreateUser:false,emailRedirectTo:location.origin+'/'}}));toast('Abre el enlace enviado a tu correo en este navegador.');return}
  if(a==='logout'){await checked(state.db.auth.signOut());location.hash='inicio';await reload();await render();return}
  if(!need())return;
  if(a==='favorite'){if(state.profiles.some(p=>p.id===id&&p.demo)){toast('Los favoritos están disponibles en perfiles publicados.');return}if(id===state.user.id)throw Error('Elige el perfil de otra creadora.');const q=state.db.from('favorites');await checked(state.favs.has(id)?q.delete().eq('user_id',state.user.id).eq('target',id):q.insert({target:id}));await reload();const y=scrollY;await render();scrollTo(0,y);return}
@@ -30,12 +31,16 @@ async function accountAction(a,id){
 }
 async function accountPanel(requested='resumen'){
  const p=state.me;if(!p)return '<h2>Mi panel</h2>'+btn('Iniciar sesión','login');
- if(p.status!=='activa')return `<h2>Cuenta ${esc(p.status)}</h2><p>${esc(p.last_reason)}</p>${tg()}`;
+ if(p.status!=='activa'){
+ const list=await checked(state.db.from('appeals').select('sanction,message,decision,response').eq('target',p.id).order('created_at',{ascending:false}));
+ const current=list.find(x=>x.sanction===p.sanction_id);
+ return `<section class="section"><h1>Cuenta ${esc(p.status)}</h1><p>${esc(p.sanction_reason||p.last_reason)}</p><p>${p.suspended_until?'Reactivación: '+when(p.suspended_until):'Duración indefinida'}</p>${current?`<div class="box"><h3>Tu solicitud de revisión</h3><p>${esc(current.decision||'Pendiente')} · ${esc(current.response)}</p></div>`:form('appeal','<label>¿Qué debería revisar el equipo?<textarea name="message" minlength="3" maxlength="1000" required></textarea></label>','Solicitar revisión')}${tg()}</section>`;
+ }
  const creator=p.role==='creadora';
  const sections=creator?{resumen:'Resumen',publicaciones:'Publicaciones',historias:'Historias',borradores:'Borradores',disponibilidad:'Disponibilidad',membresia:'Membresía',estadisticas:'Estadísticas',privacidad:'Privacidad'}:{resumen:'Resumen',privacidad:'Privacidad'};
  const tab=Object.hasOwn(sections,requested)?requested:'resumen';
  let body='';
- if(tab==='privacidad')body=await blockedPanel();
+ if(tab==='privacidad')body=(await blockedPanel())+btn('Verificar acceso administrativo por correo','adminEmailProof');
  else if(!creator)body=welcome(p)+link('Abrir mis favoritos','favoritos');
  else if(tab==='borradores'||tab==='disponibilidad')body=await creatorTools(p,[],tab);
  else{
@@ -52,14 +57,16 @@ async function accountPanel(requested='resumen'){
    if(tab==='estadisticas'){const stats=await rpc('my_stats');body+=`<p>${stats.visits} visitas · ${stats.contacts} contactos históricos</p>`;}
   }
  }
- return `<section class="section"><div class="kicker">Mi panel · ${creator?'Creadora':'Cliente'}</div><h1>${esc(p.name)}</h1><div class="private-layout"><nav aria-label="Secciones del panel" class="panel-nav">${Object.entries(sections).map(([k,v])=>`<a href="#panel/${k}" ${k===tab?'aria-current="page"':''}>${v}</a>`).join('')}</nav><section class="stack"><h2>${sections[tab]}</h2>${body}</section></div></section>`;
+ return `<section class="section"><div class="kicker">Mi panel · ${creator?'Creadora':'Cliente'}</div><h1>${esc(p.name)}</h1>${p.last_reason?`<details><summary>Último aviso de administración</summary><p>${esc(p.last_reason)}</p></details>`:""}<div class="private-layout"><nav aria-label="Secciones del panel" class="panel-nav">${Object.entries(sections).map(([k,v])=>`<a href="#panel/${k}" ${k===tab?'aria-current="page"':''}>${v}</a>`).join('')}</nav><section class="stack"><h2>${sections[tab]}</h2>${body}</section></div></section>`;
 }
 async function picture(file){const bmp=await createImageBitmap(file);const max=state.me.extras.includes('Fotos HD')&&new Date(state.me.expires_at)>Date.now()?3000:1600;const ratio=Math.min(1,max/Math.max(bmp.width,bmp.height));const c=document.createElement('canvas');c.width=Math.max(1,Math.round(bmp.width*ratio));c.height=Math.max(1,Math.round(bmp.height*ratio));c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);bmp.close();return new Promise((yes,no)=>c.toBlob(x=>x?yes(x):no(Error('No se pudo leer la imagen.')),'image/jpeg',.92))}
 async function videoSeconds(file){const u=URL.createObjectURL(file);try{return await new Promise((yes,no)=>{const v=document.createElement('video');v.onloadedmetadata=()=>yes(v.duration);v.onerror=()=>no(Error('Video incompatible.'));v.src=u})}finally{URL.revokeObjectURL(u)}}
 async function accountSubmit(f){const b=Object.fromEntries(new FormData(f)),a=f.dataset.form,id=f.dataset.id;if(a==='report'&&state.preview&&state.profiles.some(p=>p.id===id&&p.demo)){toast('Denuncia de muestra completada.');return}if(!state.db)throw Error('Primero conecta Supabase local con las instrucciones del README.');
  if(a==='register'){const data=await checked(state.db.auth.signUp({email:b.email,password:b.password,options:{data:{name:b.name,role:b.role,adult:b.adult==='on'}}}));if(!data.session){toast('Revisa tu correo para confirmar el registro.');return}location.hash='panel';return}
  if(a==='login'){await checked(state.db.auth.signInWithPassword({email:b.email,password:b.password}));location.hash='panel';return}
+ if(a==='appeal'){await rpc('open_appeal',{message:b.message});return}
  if(!need())return;
+ if(a==='requestPlan'){await rpc('request_membership',{chosen:b.plan});toast('Solicitud enviada a administración.');return}
  if(a==='report'){await checked(state.db.from('reports').insert({target:id,reason:b.reason,description:b.description.trim()}));toast('Reporte enviado.');return}
  if(a==='edit'){await rpc('edit_profile_details',{payload:b});return}
  if(a==='addSlot'){await checked(state.db.from('open_slots').insert({day:b.day,period:b.period,urgent:b.urgent==='on'}));return}

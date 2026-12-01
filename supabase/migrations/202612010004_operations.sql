@@ -97,8 +97,8 @@ end $$;
 create trigger daily_opens after update of opens on public.media for each row when(new.opens>old.opens) execute function public.count_daily_open();
 create function public.creator_analytics(period text) returns jsonb language sql stable security definer set search_path='' as $$
  with today as (select (now() at time zone 'America/Lima')::date d),bounds as (select d,case period when 'mes' then date_trunc('month',d)::date when '30' then d-29 else d-6 end first from today),
- series as (select first+i day from bounds,generate_series(0,d-first) i),
- counts as(select (s.started_at at time zone 'America/Lima')::date day,count(*) visits,count(*) filter(where contacted) contacts from public.profile_sessions s,bounds where owner_id=auth.uid() and started_at>=((first-(d-first+1))::timestamp at time zone 'America/Lima') group by 1),
+ series as (select first+i as day from bounds,generate_series(0,d-first) i),
+ counts as(select (s.started_at at time zone 'America/Lima')::date as day,count(*) visits,count(*) filter(where contacted) contacts from public.profile_sessions s,bounds where owner_id=auth.uid() and started_at>=((first-(d-first+1))::timestamp at time zone 'America/Lima') group by 1),
  photos as(select m.id,coalesce((select sum(o.opens) from public.daily_photo_opens o where o.photo=m.id and o.day>=b.first),0) opens,
  (select count(*) from public.photo_reactions r where r.photo=m.id and r.kind='like' and r.created_at>=(b.first::timestamp at time zone 'America/Lima')) likes,
  (select count(*) from public.photo_reactions r where r.photo=m.id and r.kind='save' and r.created_at>=(b.first::timestamp at time zone 'America/Lima')) saves from public.media m,bounds b where m.owner_id=auth.uid() and m.kind='foto')

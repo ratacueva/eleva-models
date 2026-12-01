@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
 const root=path.dirname(fileURLToPath(import.meta.url));
 const types={html:'text/html',js:'text/javascript',css:'text/css',jpg:'image/jpeg',woff2:'font/woff2'};
-const files=new Set(['index.html','style.css','theme.js','app.js','account.js','admin.js','ui.js','preview.js']);
+const files=new Set(['index.html','style.css','theme.js','app.js','account.js','admin.js','ui.js','preview.js','profile.js']);
 const server=http.createServer(async(req,res)=>{
  try {
   let name=new URL(req.url,'http://localhost').pathname.slice(1)||'index.html';
@@ -36,3 +36,4 @@ server.once('listening', () => {
  if (open && process.platform === 'win32') spawn('explorer.exe', [url], {windowsHide:true}).unref();
 });
 server.listen(preferredPort, host);
+

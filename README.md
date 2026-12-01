@@ -30,7 +30,7 @@ Necesitas Node.js 24+, Docker Desktop en ejecución con contenedores Linux y la 
 3. Abre el directorio como cliente, guarda el perfil con el corazón y comprueba **Favoritos**. Una creadora puede guardar perfiles ajenos con el mismo mecanismo. Visita el perfil y abre su Telegram para comprobar que los contadores crecen.
 4. Sube una historia MP4 o WebM de 15–30 segundos. La quinta historia del día debe rechazarse aunque se haya retirado una anterior. El día se calcula en Lima. El límite de fotos se valida en Postgres.
 5. Envía un reporte desde un perfil. Con el panel administrativo abierto en otra sesión, prueba los filtros, revisa el reporte, modera un texto o archivo y comprueba el **Registro de moderación**. Cada acción exige un motivo.
-6. Para ejecutar las 12 comprobaciones de base de datos usa `supabase test db`. Verifican permisos, visibilidad, renovaciones, favoritos y auditoría con datos temporales.
+6. Para ejecutar las comprobaciones de base de datos usa `supabase test db`. Verifican permisos, visibilidad, renovaciones, favoritos y auditoría con datos temporales.
 7. Renueva antes del vencimiento para sumar siete días al plazo vigente. Quita el plan o suspende la cuenta y vuelve a abrir el directorio. La consulta pública comprueba el estado y el vencimiento al leer. Las fotos permanecen guardadas al pausar un perfil.
 
 | Plan semanal | Precio | Fotos | Subidas del anuncio por día | Historia visible | Live de muestra |
@@ -49,4 +49,11 @@ Máximo cuatro historias y un live previsto al día. Extras semanales: fotos HD 
 - `supabase/migrations/`: tablas, RLS, publicación Realtime, políticas del bucket privado y funciones transaccionales.
 - `scripts/`: conexión y seed local. La versión anterior en SQLite permanece en el historial Git. Esta versión usa una base nueva; no importa cuentas ni contraseñas anteriores.
 
+
+
+## Ficha pública de modelo
+
+Para actualizar una instalación existente, ejecuta `supabase migration up --local` y reinicia la web. Desde **Mi panel → Editar perfil** puedes guardar una URL de tu web y tu Telegram. En la galería usa **Usar como banner** para seleccionar la foto panorámica. Cuando la foto elegida se retira, se muestra la primera foto disponible.
+
+El perfil incluye visitas, fecha de ingreso, seguidores y la lista de perfiles públicos que sigue. Los seguimientos son independientes de los favoritos. La denuncia incluye una categoría y una descripción opcional de hasta 200 caracteres. En el modo de muestra se simula el envío; las denuncias de cuentas reales llegan al panel administrativo.
 

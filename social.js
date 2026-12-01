@@ -44,12 +44,12 @@ async function photo(id){
  const d=p.demo?{likes:0,reposts:0,comments:[]}:await rpc('photo_detail',{target:id});
  if(seq!==request||!document.querySelector('#dialog[open] [data-open-photo]'))return;
  if(!d){modal('<p>Foto no disponible.</p>');return;}
- const reaction=(kind,label,on,count)=>btn(label+' '+count,kind,id).replace('type="button"',`aria-pressed="${!!on}" type="button"`);
+ const reaction=(kind,label,on,count)=>p.demo&&state.db?'':btn(label+' '+count,kind,id).replace('type="button"',`aria-pressed="${!!on}" type="button"`);
  modal(`<div class="kicker">${p.demo?'Publicación de muestra':'Publicación'}</div><h2>${esc(p.name)}</h2>
  <img class="portrait" src="${esc(m.url)}" alt="Fotografía de ${esc(p.name)}">
  <div class="row">${reaction('photoLike',d.liked?'♥ Te gusta':'♡ Me gusta',d.liked,d.likes)}${reaction('photoRepost',d.reposted?'↻ Reposteada':'↻ Repost',d.reposted,d.reposts)}</div>
  <h3>💬 Comentarios</h3>${d.comments.map(c=>`<p class="comment"><b>${esc(c.name)}</b> ${esc(c.body)}</p>`).join('')||'<p class="sub">Aún no hay comentarios.</p>'}
- ${!state.user?btn('Iniciar sesión para comentar','login'):d.commented?'<p>Ya comentaste esta publicación.</p>':`<form data-form="photoComment" data-id="${esc(id)}"><label>Tu comentario<textarea required name="message" rows="2" aria-describedby="comment-help"></textarea></label><small id="comment-help">Uno por foto · máximo 200 caracteres. Evita números y datos personales. Una IA revisará el texto.</small><button class="gold">Publicar</button><span class="bad" role="alert"></span></form>`}`);
+ ${p.demo&&state.db?'<p class="sub">Puedes reaccionar y comentar en las fotos de perfiles publicados.</p>':!state.user?btn('Iniciar sesión para comentar','login'):d.commented?'<p>Ya comentaste esta publicación.</p>':`<form data-form="photoComment" data-id="${esc(id)}"><label>Tu comentario<textarea required name="message" rows="2" aria-describedby="comment-help"></textarea></label><small id="comment-help">Uno por foto · máximo 200 caracteres. Evita números y datos personales. Una IA revisará el texto.</small><button class="gold">Publicar</button><span class="bad" role="alert"></span></form>`}`);
 }
 
 export async function repostSection(){

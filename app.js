@@ -31,7 +31,7 @@ document.addEventListener('submit',async e=>{const f=e.target;if(!f.dataset.form
 $('#theme').onclick=()=>{const t=document.documentElement.dataset.theme==='dark'?'light':'dark';document.documentElement.dataset.theme=t;localStorage.setItem('eleva-theme',t);nav()};
 $('#close').onclick=close;
 addEventListener('scroll',()=>{$('header').classList.toggle('scrolled',scrollY>8);if(!reduced.matches&&scrollY<800)$('.hero')?.style.setProperty('--offset',Math.min(18,scrollY*.07)+'px')},{passive:true});
-async function recordVisit(){if(!location.hash.startsWith('#perfil/'))return;const id=location.hash.slice(8);if(state.preview){if(previews.some(p=>p.id===id))sessionStorage.setItem('visits-'+id,String(Number(sessionStorage.getItem('visits-'+id)||0)+1))}else await rpc('track_profile',{target:id,kind:'visit'})}
+async function recordVisit(){if(!location.hash.startsWith('#perfil/'))return;const id=location.hash.slice(8);if(previews.some(p=>p.id===id)){sessionStorage.setItem('visits-'+id,String(Number(sessionStorage.getItem('visits-'+id)||0)+1))}else if(state.profiles.some(p=>p.id===id))await rpc('track_profile',{target:id,kind:'visit'})}
 addEventListener('hashchange',async()=>{close();try{if(state.db)await reload();await recordVisit()}catch(e){toast(e.message)}await render()});
 // Refresh expiring signed links and listings while the directory stays open.
 setInterval(async()=>{if(document.hidden||$('#dialog').open||!state.db||$('#site').hidden||location.hash==='#panel')return;

@@ -4,7 +4,7 @@ Directorio profesional para mayores de 18 años. Interfaz en español, temas car
 
 ## 1. Ver el diseño
 
-Con Node.js 24 o posterior, abre una terminal en la carpeta del proyecto. Ejecuta `node server.mjs` y visita http://127.0.0.1:4174. En Windows también puedes abrir **Iniciar.cmd**. Para las fuentes empaquetadas y la conexión con Supabase instala las dependencias con `npm install`. La vista previa sin configuración muestra seis perfiles ficticios. Al conectar Supabase, el directorio pasa a mostrar exclusivamente anuncios activos de la base local.
+Con Node.js 24 o posterior, abre una terminal en la carpeta del proyecto. Ejecuta `node server.mjs` y visita http://127.0.0.1:4174. En Windows también puedes abrir **Iniciar.cmd**. Para las fuentes empaquetadas y la conexión con Supabase instala las dependencias con `npm install`. La vista previa sin configuración muestra seis perfiles ficticios. Al conectar Supabase, el directorio muestra los anuncios activos. Mientras no haya anuncios públicos, conserva los seis portafolios de muestra.
 
 **Prueba:** confirma la mayoría de edad, cambia el tema, recarga, abre historias, un portafolio y «Publicar anuncio». Prueba también una ventana estrecha y la preferencia de movimiento reducido.
 

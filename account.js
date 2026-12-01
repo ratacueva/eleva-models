@@ -1,3 +1,4 @@
+import {previews} from './preview.js';
 import {$,esc,state,plans,btn,tg,link,select,input,form,modal,toast,checked,rpc,when} from './ui.js';
 import {render} from './app.js';
 let channel=null, refreshTimer;
@@ -9,7 +10,7 @@ async function connect(){const config=await (await fetch('/config.json')).json()
 }
 async function withUrls(items){if(!items.length)return [];const data=await checked(state.db.storage.from('portafolios').createSignedUrls(items.map(x=>x.path),600));return items.map((x,i)=>({...x,url:data[i]?.signedUrl||''}))}
 async function reload(){if(!state.db)return;const {data,error}=await state.db.auth.getSession();if(error)throw error;state.user=data.session?.user||null;state.me=state.user?await checked(state.db.from('accounts').select('*').eq('id',state.user.id).single()):null;
- const rows=await rpc('directory_social');const media=await withUrls(rows.flatMap(x=>[...x.gallery,...x.stories]));const map=new Map(media.map(m=>[m.path,m]));state.profiles=rows.map(p=>({...p,gallery:p.gallery.map(x=>map.get(x.path)),stories:p.stories.map(x=>map.get(x.path)),cover:map.get(p.gallery[0].path).url}));state.preview=false;
+ const rows=await rpc('directory_social');const media=await withUrls(rows.flatMap(x=>[...x.gallery,...x.stories]));const map=new Map(media.map(m=>[m.path,m]));state.profiles=rows.length?rows.map(p=>({...p,gallery:p.gallery.map(x=>map.get(x.path)),stories:p.stories.map(x=>map.get(x.path)),cover:map.get(p.gallery[0].path).url})):previews;state.preview=rows.length===0;
  state.favs=new Set(state.user?(await checked(state.db.from('favorites').select('target'))).map(x=>x.target):[]);
  if(channel?.user!==state.user?.id){if(channel)await state.db.removeChannel(channel.ch);channel=null;if(state.user){const ch=state.db.channel('mi-cuenta-'+state.user.id).on('postgres_changes',{event:'UPDATE',schema:'public',table:'accounts',filter:'id=eq.'+state.user.id},async()=>{try{await reload();if(!$('#dialog').open)await render()}catch(e){toast(e.message)}}).subscribe();channel={user:state.user.id,ch}}}
 }
@@ -18,7 +19,7 @@ async function accountAction(a,id){
  if(a==='register'||a==='login'){auth(a==='register');return}
  if(a==='logout'){await checked(state.db.auth.signOut());location.hash='inicio';await reload();await render();return}
  if(!need())return;
- if(a==='favorite'){if(id===state.user.id)throw Error('Elige el perfil de otra creadora.');const q=state.db.from('favorites');await checked(state.favs.has(id)?q.delete().eq('user_id',state.user.id).eq('target',id):q.insert({target:id}));await reload();const y=scrollY;await render();scrollTo(0,y);return}
+ if(a==='favorite'){if(state.profiles.some(p=>p.id===id&&p.demo)){toast('Los favoritos están disponibles en perfiles publicados.');return}if(id===state.user.id)throw Error('Elige el perfil de otra creadora.');const q=state.db.from('favorites');await checked(state.favs.has(id)?q.delete().eq('user_id',state.user.id).eq('target',id):q.insert({target:id}));await reload();const y=scrollY;await render();scrollTo(0,y);return}
  const p=state.me;
  if(a==='edit'){modal(`<h2>Editar perfil</h2>${form('edit',input('Nombre artístico','name',p.name,'required maxlength="100"')+input('Ciudad','city',p.city,'required maxlength="90"')+input('Especialidad','specialty',p.specialty,'required maxlength="90"')+`<label>Biografía<textarea name="bio" maxlength="900">${esc(p.bio)}</textarea></label>`+input('Enlace web','website',p.website||'','maxlength="2048" placeholder="https://…"','url')+input('Telegram de contacto (sin @)','contact',p.contact,'pattern="[A-Za-z0-9_]{5,32}"'),'Guardar perfil')}`);return}
  if(['foto','historia','replace'].includes(a)){modal(`<h2>${a==='historia'?'Publicar historia':a==='replace'?'Cambiar foto':'Añadir foto'}</h2>${form(a,`<label>Archivo ${a==='historia'?'MP4 o WebM de 15–30 segundos':'JPG, PNG o WebP'}<input name="file" type="file" required accept="${a==='historia'?'video/mp4,video/webm':'image/jpeg,image/png,image/webp'}"></label>`,'Guardar',id)}`);return}

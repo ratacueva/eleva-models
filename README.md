@@ -57,3 +57,11 @@ Para actualizar una instalación existente, ejecuta `supabase migration up --loc
 
 El perfil incluye visitas, fecha de ingreso, seguidores y la lista de perfiles públicos que sigue. Los seguimientos son independientes de los favoritos. La denuncia incluye una categoría y una descripción opcional de hasta 200 caracteres. En el modo de muestra se simula el envío; las denuncias de cuentas reales llegan al panel administrativo.
 
+
+## Interacciones en las fotos
+
+Aplica las migraciones pendientes con `supabase migration up --local`. Las fotos existentes admiten likes, reposts y un comentario por cuenta activa. Las fotos reposteadas aparecen al final de la portada. Una restricción única de PostgreSQL protege el límite de comentarios incluso con solicitudes simultáneas.
+
+Agrega `OPENAI_API_KEY` al archivo local `.env` que usa el servidor y reinicia con `npm start`. Opcionalmente configura `OPENAI_MODERATION_MODEL` (por defecto `gpt-4o-mini`). El servidor valida la sesión con Supabase, rechaza números y envía únicamente el texto del comentario a OpenAI para revisar números escritos u ocultos y datos personales. Si el clasificador no responde, el comentario queda sin publicar. Las claves privadas solo se usan en el servidor.
+
+Los checks de membresía corresponden al plan vigente de los perfiles publicados. Los perfiles de muestra ilustran los tres colores. Las historias de muestra guardan su corazón en el navegador. El chat y las reacciones de «Probar en vivo» duran lo que dura la vista previa.

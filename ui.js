@@ -16,6 +16,10 @@ const checked=async q=>{const {data,error}=await q;if(error)throw Error(error.me
 const rpc=(name,args={})=>checked(state.db.rpc(name,args));
 const when=v=>v?new Date(v).toLocaleString('es-PE',{timeZone:'America/Lima',dateStyle:'short',timeStyle:'short'}):'—';
 const image=p=>`<img src="${esc(p.cover||p.gallery?.[0]?.url||'')}" alt="Retrato de ${esc(p.name)}" loading="lazy">`;
-const card=p=>`<article class="card reveal"><a href="#perfil/${p.id}"><div class="cover">${image(p)}${p.extras?.includes('Destacada')?'<span class="badge">✦ Destacada</span>':''}</div><h3>${esc(p.name)}</h3><div class="sub">${esc(p.city)} · ${esc(p.specialty)}</div><span class="badge">✓ Verificada</span></a>${btn(state.favs.has(p.id)?'♥':'♡','favorite',p.id,'heart').replace('type="button"',`aria-label="Favorito: ${esc(p.name)}" aria-pressed="${state.favs.has(p.id)}" type="button"`)}</article>`;
+const membership=p=>{
+ const tone={Básico:'blue',Estándar:'silver',Premium:'gold'}[p.plan];
+ return tone?`<span class="membership"><b class="seal ${tone}" aria-hidden="true">✓</b> ${esc(p.plan)}${p.demo?' · demo':''}</span>`:'';
+};
+const card=p=>`<article class="card reveal"><a href="#perfil/${p.id}"><div class="cover">${image(p)}${p.extras?.includes('Destacada')?'<span class="badge">✦ Destacada</span>':''}</div><h3>${esc(p.name)}</h3><div class="sub">${esc(p.city)} · ${esc(p.specialty)}</div>${membership(p)}</a>${btn(state.favs.has(p.id)?'♥':'♡','favorite',p.id,'heart').replace('type="button"',`aria-label="Favorito: ${esc(p.name)}" aria-pressed="${state.favs.has(p.id)}" type="button"`)}</article>`;
 const prices=()=>`<div class="three">${Object.entries(plans).map(([k,[n,g,h,l,u]])=>`<article class="box reveal"><div class="kicker">7 días</div><h3>${k}</h3><strong>S/ ${n}</strong><ul><li>${g} fotos en galería</li><li>${u} subidas del anuncio al día</li><li>4 historias diarias, visibles ${h} h</li><li>Sala de muestra · ${l} min</li></ul>${btn('Contratar','contract',k,'gold')}</article>`).join('')}</div><p class="sub">Extras semanales: fotos HD +S/ 15 · destacada +S/ 20 · historia TOP +S/ 10.</p>${tg()}`;
-export {$,esc,plans,extras,state,tg,link,btn,input,select,form,modal,close,toast,checked,rpc,when,image,card,prices};
+export {membership,$,esc,plans,extras,state,tg,link,btn,input,select,form,modal,close,toast,checked,rpc,when,image,card,prices};

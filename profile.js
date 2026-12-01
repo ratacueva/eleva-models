@@ -1,4 +1,4 @@
-import {state,esc,rpc,btn,link,modal,close,checked} from './ui.js';
+import {membership,state,esc,rpc,btn,link,modal,close,checked} from './ui.js';
 import {accountAction} from './account.js';
 import {render} from './app.js';
 const reasons=['Contenido Sexual Infantil','Contenido dañino','Autolesión o daño físico inminente','Infracción de derechos de autor o marcas comerciales','Publicación de información privada','Contenido sospechoso, estafa o spam','Información engañosa','Contenido ilegal según la legislación local'];
@@ -11,12 +11,12 @@ async function profileView(p){
  const hero=p.gallery.find(m=>m.id&&m.id===details.banner_photo)?.url||p.gallery[0].url;
  const web=safeSite(details.website),first=p.name.split(' ')[0],own=state.user?.id===p.id;
  return `<article class="model-page"><div class="model-banner"><img alt="" src="${esc(hero)}"></div><div class="model-layout"><aside class="model-info">
- <img class="model-avatar" src="${esc(p.cover)}" alt="Retrato de ${esc(p.name)}"><span class="badge">✓ Verificada</span><h1>${esc(p.name)}</h1><p class="model-location">${esc([p.specialty,p.city].filter(Boolean).join(' · '))}</p><p>${esc(p.bio)}</p>
+ <img class="model-avatar" src="${esc(p.cover)}" alt="Retrato de ${esc(p.name)}">${membership(p)}<h1>${esc(p.name)}</h1><p class="model-location">${esc([p.specialty,p.city].filter(Boolean).join(' · '))}</p><p>${esc(p.bio)}</p>
  ${web?`<a class="model-web" href="${esc(web.href)}" target="_blank" rel="noopener noreferrer">${esc(web.host+web.pathname.replace(/\/$/,''))} ↗</a>`:''}
- <div class="model-actions">${own?'':btn(details.is_following?'Siguiendo · dejar de seguir':'Seguir','follow',p.id,'gold')}${btn(state.favs.has(p.id)?'Guardado en favoritos':'Guardar favorito','favorite',p.id)}${btn('Contactar a '+esc(first),'modelContact',p.id)}</div>
+ <div class="model-actions">${p.stories.length?btn("✨ Ver historia","story",p.id):""}${own?'':btn(details.is_following?'Siguiendo · dejar de seguir':'Seguir','follow',p.id,'gold')}${btn(state.favs.has(p.id)?'Guardado en favoritos':'Guardar favorito','favorite',p.id)}${btn('Contactar a '+esc(first),'modelContact',p.id)}</div>
  <dl class="model-metrics"><div><dt>Visitas al perfil</dt><dd>${details.visits}</dd></div><div><dt>Seguidores</dt><dd>${details.followers}</dd></div><div><dt>${btn('Siguiendo','followingList',p.id,'model-text')}</dt><dd>${details.following}</dd></div></dl>
  <small>Se unió en ${esc(returnDate(details.joined))}</small>${p.demo?'<small>Perfil de muestra</small>':''}
- ${btn('Denunciar perfil','report',p.id,'model-text')}</aside><section class="model-work"><div class="kicker">Portafolio</div><h2>Galería <em>fotográfica</em></h2><div class="model-photos">${p.gallery.map((m,i)=>btn(`<img src="${esc(m.url)}" alt="Fotografía ${i+1} de ${esc(p.name)}" loading="lazy">`,'zoom',m.url,'model-tile')).join('')}</div>${link('Volver al directorio','directorio')}</section></div></article>`
+ ${btn('Denunciar perfil','report',p.id,'model-text')}</aside><section class="model-work"><div class="kicker">Portafolio</div><h2>Galería <em>fotográfica</em></h2><p class="sub">Toca una foto para ver sus reacciones y comentarios.</p><div class="model-photos">${p.gallery.map((m,i)=>btn(`<img src="${esc(m.url)}" alt="Fotografía ${i+1} de ${esc(p.name)}" loading="lazy">`,'photo',m.id,'model-tile')).join('')}</div>${link('Volver al directorio','directorio')}</section></div></article>`
 }
 function reportDialog(p){modal(`<div class="model-report"><h2>Denunciar perfil</h2><p>Si necesitas recuperar el acceso a tu perfil, consulta las ${link('preguntas frecuentes','faq','model-web')}. Revisa las ${link('normas de la comunidad','normas','model-web')} para conocer los criterios de ELEVA.models.</p>
  <form data-form="report" data-id="${esc(p.id)}"><fieldset><legend>Motivo de la denuncia</legend>${reasons.map(r=>`<label class="check"><input type="radio" required name="reason" value="${esc(r)}">${esc(r)}</label>`).join('')}</fieldset><label>Descríbelo<textarea name="description" maxlength="200" rows="3" placeholder="¿Qué debería revisar el equipo de moderación?"></textarea></label><small data-count-detail>0/200</small>

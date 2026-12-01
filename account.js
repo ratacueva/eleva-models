@@ -9,7 +9,7 @@ async function connect(){const config=await (await fetch('/config.json')).json()
 }
 async function withUrls(items){if(!items.length)return [];const data=await checked(state.db.storage.from('portafolios').createSignedUrls(items.map(x=>x.path),600));return items.map((x,i)=>({...x,url:data[i]?.signedUrl||''}))}
 async function reload(){if(!state.db)return;const {data,error}=await state.db.auth.getSession();if(error)throw error;state.user=data.session?.user||null;state.me=state.user?await checked(state.db.from('accounts').select('*').eq('id',state.user.id).single()):null;
- const rows=await rpc('directory');const media=await withUrls(rows.flatMap(x=>[...x.gallery,...x.stories]));const map=new Map(media.map(m=>[m.path,m]));state.profiles=rows.map(p=>({...p,gallery:p.gallery.map(x=>map.get(x.path)),stories:p.stories.map(x=>map.get(x.path)),cover:map.get(p.gallery[0].path).url}));state.preview=false;
+ const rows=await rpc('directory_social');const media=await withUrls(rows.flatMap(x=>[...x.gallery,...x.stories]));const map=new Map(media.map(m=>[m.path,m]));state.profiles=rows.map(p=>({...p,gallery:p.gallery.map(x=>map.get(x.path)),stories:p.stories.map(x=>map.get(x.path)),cover:map.get(p.gallery[0].path).url}));state.preview=false;
  state.favs=new Set(state.user?(await checked(state.db.from('favorites').select('target'))).map(x=>x.target):[]);
  if(channel?.user!==state.user?.id){if(channel)await state.db.removeChannel(channel.ch);channel=null;if(state.user){const ch=state.db.channel('mi-cuenta-'+state.user.id).on('postgres_changes',{event:'UPDATE',schema:'public',table:'accounts',filter:'id=eq.'+state.user.id},async()=>{try{await reload();if(!$('#dialog').open)await render()}catch(e){toast(e.message)}}).subscribe();channel={user:state.user.id,ch}}}
 }

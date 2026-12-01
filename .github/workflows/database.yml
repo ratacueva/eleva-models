@@ -15,6 +15,6 @@ jobs:
       - uses: actions/checkout@v4
       - uses: supabase/setup-cli@v1
         with:
-          version: latest
+          version: 3.4.0
       - run: supabase start -x studio,imgproxy,edge-runtime,analytics,vector,supavisor,mailpit,realtime
       - run: supabase test db

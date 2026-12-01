@@ -1,3 +1,4 @@
+import {draftShelf} from './studio.js';
 import {membership,state,esc,rpc,btn,link,modal,close,checked} from './ui.js';
 import {accountAction} from './account.js';
 import {render} from './app.js';
@@ -5,18 +6,27 @@ const reasons=['Contenido Sexual Infantil','Contenido dañino','Autolesión o da
 const demoFollows=()=>new Set(JSON.parse(localStorage.getItem('eleva-preview-follows')||'[]'));
 const returnDate=value=>value?new Intl.DateTimeFormat('es-PE',{month:'long',year:'numeric',timeZone:'America/Lima'}).format(new Date(value)):'Sin fecha';
 function safeSite(value){try{const u=new URL(value);return ['http:','https:'].includes(u.protocol)&&!u.username&&!u.password?u:null}catch{return null}}
-async function profileView(p,previewDetails){
+async function profileView(p,previewDetails,requested="publicaciones"){
  const details=previewDetails??(p.demo?{visits:Number(sessionStorage.getItem('visits-'+p.id)||0),followers:Number(demoFollows().has(p.id)),following:0,is_following:demoFollows().has(p.id),joined:'2026-11-01T12:00:00Z',website:'https://example.com'}:await rpc('profile_summary',{target:p.id}));
  if(!details)return '<p>Este perfil ya no está disponible.</p>';
  const hero=p.gallery.find(m=>m.id&&m.id===details.banner_photo)?.url||p.gallery[0]?.url||p.cover;
  const web=safeSite(details.website),first=p.name.split(' ')[0],own=!previewDetails&&state.user?.id===p.id;
+ const tabs={publicaciones:'Publicaciones',historias:'Historias',disponibilidad:'Disponibilidad'};
+ if(own)tabs.borradores='Borradores';
+ const tab=Object.hasOwn(tabs,requested)?requested:'publicaciones';
+ let content;
+ if(tab==='historias')content=p.stories.length?btn(`<span class="ring"><img src="${esc(p.cover)}" alt=""></span>Ver historias (${p.stories.length})`,'story',p.id,'story'):'<p>Todavía no hay historias disponibles.</p>';
+ else if(tab==='disponibilidad')content=p.slots?.length?p.slots.map(s=>`<p class="box">${s.urgent?'⚡ ':''}${esc(s.day)} · ${esc(s.period)}</p>`).join(''):'<p>Sin fechas anunciadas por ahora.</p>';
+ else if(tab==='borradores')content=await draftShelf();
+ else content=`<div class="model-photos">${p.gallery.map((m,i)=>btn(`<img src="${esc(m.url)}" alt="Fotografía ${i+1} de ${esc(p.name)}" loading="lazy">`,'photo',m.id,'model-tile')).join('')}</div>`;
+ const navigation=Object.entries(tabs).map(([key,title])=>`<a href="#perfil/${esc(p.id)}/${key}" ${tab===key?'aria-current="page"':''}>${title}</a>`).join('');
  return `<article class="model-page"><div class="model-banner"><img alt="" src="${esc(hero)}"></div><div class="model-layout"><aside class="model-info">
- <img class="model-avatar" src="${esc(p.cover)}" alt="Retrato de ${esc(p.name)}">${membership(p)}<h1>${esc(p.name)}</h1><p class="model-location">${esc([p.specialty,p.city].filter(Boolean).join(' · '))}</p><p>${esc(p.bio)}</p>${p.slots?.length?`<h3>Disponibilidad</h3>${p.slots.map(s=>`<small>${s.urgent?"⚡ ":""}${esc(s.day)} · ${esc(s.period)}</small>`).join("")}`:""}
+ <img class="model-avatar" src="${esc(p.cover)}" alt="Retrato de ${esc(p.name)}">${membership(p)}<h1>${esc(p.name)}</h1><p class="model-location">${esc([p.specialty,p.city].filter(Boolean).join(' · '))}</p><p>${esc(p.bio)}</p>
  ${web?`<a class="model-web" href="${esc(web.href)}" target="_blank" rel="noopener noreferrer">${esc(web.host+web.pathname.replace(/\/$/,''))} ↗</a>`:''}
  <div class="model-actions">${p.stories.length?btn("✨ Ver historia","story",p.id):""}${own?'':btn(details.is_following?'Siguiendo · dejar de seguir':'Seguir','follow',p.id,'gold')}${btn(state.favs.has(p.id)?'Guardado en favoritos':'Guardar favorito','favorite',p.id)}${btn('Contactar a '+esc(first),'modelContact',p.id)}</div>
  <dl class="model-metrics"><div><dt>Visitas al perfil</dt><dd>${details.visits}</dd></div><div><dt>Seguidores</dt><dd>${details.followers}</dd></div><div><dt>${btn('Siguiendo','followingList',p.id,'model-text')}</dt><dd>${details.following}</dd></div></dl>
  <small>Se unió en ${esc(returnDate(details.joined))}</small>${p.demo?'<small>Perfil de muestra</small>':''}
- ${!previewDetails&&!own&&state.user&&!p.demo?btn("Bloquear cuenta","blockAccount",p.id,"model-text"):""} ${btn('Denunciar perfil','report',p.id,'model-text')}</aside><section class="model-work"><div class="kicker">Portafolio</div><h2>Galería <em>fotográfica</em></h2><p class="sub">Toca una foto para ver sus reacciones y comentarios.</p><div class="model-photos">${p.gallery.map((m,i)=>btn(`<img src="${esc(m.url)}" alt="Fotografía ${i+1} de ${esc(p.name)}" loading="lazy">`,'photo',m.id,'model-tile')).join('')}</div>${link('Volver al directorio','directorio')}</section></div></article>`
+ ${!previewDetails&&!own&&state.user&&!p.demo?btn("Bloquear cuenta","blockAccount",p.id,"model-text"):""} ${btn('Denunciar perfil','report',p.id,'model-text')}</aside><section class="model-work"><nav class="profile-tabs" aria-label="Secciones del perfil">${navigation}</nav><h2>${tabs[tab]}</h2>${content}${link('Volver al directorio','directorio')}</section></div></article>`
 }
 function reportDialog(p){modal(`<div class="model-report"><h2>Denunciar perfil</h2><p>Si necesitas recuperar el acceso a tu perfil, consulta las ${link('preguntas frecuentes','faq','model-web')}. Revisa las ${link('normas de la comunidad','normas','model-web')} para conocer los criterios de ELEVA.models.</p>
  <form data-form="report" data-id="${esc(p.id)}"><fieldset><legend>Motivo de la denuncia</legend>${reasons.map(r=>`<label class="check"><input type="radio" required name="reason" value="${esc(r)}">${esc(r)}</label>`).join('')}</fieldset><label>Descríbelo<textarea name="description" maxlength="200" rows="3" placeholder="¿Qué debería revisar el equipo de moderación?"></textarea></label><small data-count-detail>0/200</small>

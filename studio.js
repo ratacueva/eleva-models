@@ -19,15 +19,22 @@ export async function blockedPanel(){
 async function slots(){
  return checked(state.db.from('open_slots').select('day,period,urgent').eq('owner_id',state.user.id).gte('day',limaDay()).order('day'));
 }
-export async function creatorTools(p,photos){
- const [days,draftRows,rank,conversion,blocks]=await Promise.all([slots(),checked(state.db.from('photo_drafts').select('id,path').eq('owner_id',p.id).order('created_at')),rpc('publication_stats'),rpc('contact_funnel'),blockedPanel()]);
- const drafts=await withUrls(draftRows),limit=plans[p.plan||'Básico'][1];
- return `<div class="stack">${welcome(p)}<section class="box"><h3>Mi portafolio</h3><p>Usaste ${photos.length} de ${limit} fotos</p><progress aria-label="Fotos utilizadas" value="${photos.length}" max="${limit}"></progress><div class="row">${btn('Vista previa pública','ownPreview')}${btn('Comparar planes','planCompare')}${p.expires_at&&Date.parse(p.expires_at)>Date.now()?btn('Recordarme el vencimiento','expiryReminder'):''}</div><small>Vencimiento en Perú · ${when(p.expires_at)}</small></section>
- <section class="box"><h3>Borradores privados</h3>${btn('Preparar una foto','draftUpload')}<div class="gallery">${drafts.map(d=>`<div><img src="${esc(d.url)}" alt="Borrador privado">${btn('Publicar foto','draftPublish',d.id)}${btn('Descartar','draftDelete',d.id)}</div>`).join('')}</div></section>
- <section class="box"><h3>Mi disponibilidad</h3>${form('addSlot',`<label>Fecha en Perú<input name="day" type="date" min="${limaDay()}" required></label><label>Franja<select name="period">${['Día completo','Mañana','Tarde','Noche'].map(t=>'<option>'+t+'</option>').join('')}</select></label><label class="check"><input type="checkbox" name="urgent">⚡ Anunciar cupo de última hora</label>`,'Añadir disponibilidad')}
- ${days.map(d=>`<p>${d.urgent?'⚡ ':''}${esc(d.day)} · ${esc(d.period)} ${btn('Retirar','removeSlot',d.day+'|'+d.period)}</p>`).join('')}</section>
- <section class="box"><h3>Rendimiento de mis fotos</h3><div class="gallery">${photos.map(p=>{const x=rank.find(r=>r.photo===p.id);return `<div><img src="${esc(p.url)}" alt="Foto analizada"><small>${x?.opens||0} aperturas · ${x?.likes||0} likes · ${x?.saves||0} guardados</small></div>`;}).join('')}</div>
- <h3>Del perfil al contacto</h3><p>${conversion.contacts} de ${conversion.visits} visitas usaron Contactar · ${conversion.visits?Math.round(100*conversion.contacts/conversion.visits):0}%</p><small>Medido desde esta actualización. Cada visita cuenta una vez.</small></section>${blocks}</div>`;
+export async function draftShelf(){
+ const rows=await checked(state.db.from('photo_drafts').select('id,path').eq('owner_id',state.user.id).order('created_at'));
+ const drafts=await withUrls(rows);
+ return `<section class="box"><h3>Borradores privados</h3>${btn('Preparar una foto','draftUpload')}<div class="gallery">${drafts.map(d=>`<div><img src="${esc(d.url)}" alt="Borrador privado">${btn('Publicar foto','draftPublish',d.id)}${btn('Descartar','draftDelete',d.id)}</div>`).join('')}</div></section>`;
+}
+export async function creatorTools(p,photos,tab){
+ if(tab==='borradores')return draftShelf();
+ if(tab==='disponibilidad'){const days=await slots();return `<section class="box"><h3>Mi disponibilidad</h3>${form('addSlot',`<label>Fecha en Perú<input name="day" type="date" min="${limaDay()}" required></label><label>Franja<select name="period">${['Día completo','Mañana','Tarde','Noche'].map(t=>'<option>'+t+'</option>').join('')}</select></label><label class="check"><input type="checkbox" name="urgent">⚡ Anunciar cupo de última hora</label>`,'Añadir disponibilidad')}
+ ${days.map(d=>`<p>${d.urgent?'⚡ ':''}${esc(d.day)} · ${esc(d.period)} ${btn('Retirar','removeSlot',d.day+'|'+d.period)}</p>`).join('')}</section>`;}
+ if(tab==='estadisticas'){
+  const [rank,conversion]=await Promise.all([rpc('publication_stats'),rpc('contact_funnel')]);
+  return `<section class="box"><h3>Rendimiento de mis fotos</h3><div class="gallery">${photos.map(p=>{const x=rank.find(r=>r.photo===p.id);return `<div><img src="${esc(p.url)}" alt="Foto analizada"><small>${x?.opens||0} aperturas · ${x?.likes||0} likes · ${x?.saves||0} guardados</small></div>`;}).join('')}</div>
+ <h3>Del perfil al contacto</h3><p>${conversion.contacts} de ${conversion.visits} visitas usaron Contactar · ${conversion.visits?Math.round(100*conversion.contacts/conversion.visits):0}%</p><small>Medido desde esta actualización. Cada visita cuenta una vez.</small></section>`;
+ }
+ const limit=plans[p.plan||'Básico'][1];
+ return `<section class="box"><h3>Mi portafolio</h3><p>Usaste ${photos.length} de ${limit} fotos</p><progress aria-label="Fotos utilizadas" value="${photos.length}" max="${limit}"></progress><div class="row">${btn('Vista previa pública','ownPreview')}${btn('Comparar planes','planCompare')}${p.expires_at&&Date.parse(p.expires_at)>Date.now()?btn('Recordarme el vencimiento','expiryReminder'):''}</div><small>Vencimiento en Perú · ${when(p.expires_at)}</small></section>`;
 }
 function reminder(){
  const end=new Date(state.me.expires_at);

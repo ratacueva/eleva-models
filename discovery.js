@@ -5,7 +5,7 @@ const fold=value=>String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,
 const key=name=>'eleva-'+name+'-'+(state.user?.id||'guest');
 export const readList=name=>JSON.parse(localStorage.getItem(key(name))||'[]');
 export function remember(name,value){const values=new Set(readList(name));values.add(value);localStorage.setItem(key(name),JSON.stringify([...values]));}
-let filters={name:'',city:'',specialty:'',day:'',mode:'all'},draw=[];
+let filters={name:'',city:'',specialty:'',day:'',mode:'all'},draw=[],view='fotos';
 const options=(field)=>[...new Set(state.profiles.map(p=>p[field]).filter(Boolean))].sort().map(v=>`<option value="${esc(v)}" ${v===filters[field]?'selected':''}>${esc(v)}</option>`).join('');
 function matches(p){
  return fold(p.name).includes(fold(filters.name))&&(!filters.city||p.city===filters.city)&&(!filters.specialty||p.specialty===filters.specialty)&&(!filters.day||p.slots?.some(s=>s.day===filters.day));
@@ -15,17 +15,19 @@ function results(){
  let rows=state.profiles.filter(matches).sort((a,b)=>Number(muted.includes(a.specialty))-Number(muted.includes(b.specialty)));
  if(filters.mode==='new')rows=rows.filter(p=>Date.parse(p.first_publication)>=Date.now()-30*86400000).sort((a,b)=>Date.parse(b.first_publication)-Date.parse(a.first_publication));
  if(filters.mode==='random')rows=draw.map(id=>rows.find(p=>p.id===id)).filter(Boolean);
+ if(view==='fotos')return rows.flatMap(p=>p.gallery.map(m=>`<article class="explore-shot">${btn(`<img src="${esc(m.url)}" loading="lazy" alt="Publicación de ${esc(p.name)}">`,'photo',m.id,'model-tile')}<div>${link(esc(p.name),'perfil/'+p.id,'shot-author')}<small>${esc(p.specialty)} · ${esc(p.city)}</small></div></article>`)).join('')||'<p>No hay publicaciones para estos filtros.</p>';
  return rows.map(p=>`<div>${card(p)}${p.slots?.some(s=>s.urgent&&s.day>=limaDay())?`<small class="slot-tag">⚡ Cupo · ${esc(p.slots.find(s=>s.urgent&&s.day>=limaDay()).day)}</small>`:''}${btn(muted.includes(p.specialty)?'Restaurar este estilo':'Ver menos de este estilo','stylePreference',p.specialty,'model-text')}</div>`).join('')||'<p>No hay coincidencias. Prueba otra fecha o cambia los filtros.</p>';
 }
 export function directory(){
- return `<div class="filters"><label>Nombre artístico<input data-filter="name" type="search" value="${esc(filters.name)}"></label><label>Ciudad<select data-filter="city"><option value="">Todas</option>${options('city')}</select></label><label>Especialidad<select data-filter="specialty"><option value="">Todas</option>${options('specialty')}</select></label><label>Disponible el<input type="date" min="${limaDay()}" data-filter="day" value="${esc(filters.day)}"></label></div>
+ return `<div class="row explore-switch">${[['fotos','Publicaciones'],['modelos','Modelos']].map(([k,v])=>btn(v,'discoveryView',k).replace('type="button"',`aria-pressed="${view===k}" type="button"`)).join('')}</div><div class="filters"><label>Nombre artístico<input data-filter="name" type="search" value="${esc(filters.name)}"></label><label>Ciudad<select data-filter="city"><option value="">Todas</option>${options('city')}</select></label><label>Especialidad<select data-filter="specialty"><option value="">Todas</option>${options('specialty')}</select></label><label>Disponible el<input type="date" min="${limaDay()}" data-filter="day" value="${esc(filters.day)}"></label></div>
  <div class="row discovery-tabs">${[['all','Todos'],['new','Nuevas · 30 días'],['random','🎲 Descubrir cinco']].map(([id,text])=>btn(text,'discoveryMode',id).replace('type="button"',`aria-pressed="${filters.mode===id}" type="button"`)).join('')}</div>
  <div class="grid" id="discovery-results">${results()}</div>`;
 }
 function redraw(){const el=document.querySelector('#discovery-results');if(el)el.innerHTML=results();}
 document.addEventListener('input',e=>{const field=e.target.dataset.filter;if(!field)return;filters[field]=e.target.value;redraw();});
 export function discoveryAction(a,id){
- if(a==='stylePreference'){
+ if(a==='discoveryView'){view=id;document.querySelectorAll('[data-action="discoveryView"]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.id===id)));}
+ else if(a==='stylePreference'){
   const styles=readList('less-style');localStorage.setItem(key('less-style'),JSON.stringify(styles.includes(id)?styles.filter(x=>x!==id):[...styles,id]));
  }else{
   filters.mode=id;

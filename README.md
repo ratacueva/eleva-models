@@ -77,3 +77,10 @@ Las fechas del calendario y del vencimiento se muestran en horario peruano. El a
 Aplica la migración de operaciones con Actualizar-Supabase.cmd. Desde el editor SQL privado del proyecto reserva el puesto 1 o 2 con `select public.reserve_admin_seat(1::smallint, 'correo-del-administrador@example.org');`. Usa exclusivamente direcciones designadas por el propietario. El segundo puesto puede reservarse más adelante. El titular se registra o entra con su cuenta, abre Mi panel → Privacidad → Verificar acceso administrativo por correo y sigue el enlace. Configura la URL de la web como redirección permitida en Supabase Auth. El acceso se vincula al ID de usuario después de verificar el enlace. Las credenciales del servidor nunca se introducen en la página.
 
 La caducidad de suspensiones se comprueba cada minuto con pg_cron. La reactivación permite acceder al panel y volver a publicar un anuncio que cumpla los requisitos. Los periodos estadísticos usan días de Perú. Las sesiones antiguas sin fecha se mantienen en los totales históricos.
+
+## Avisos y soporte IA
+
+Ejecuta `Actualizar-Supabase.cmd` para instalar `202612020002_follow_notices.sql` en el proyecto vinculado. Reinicia el servidor con `Iniciar.cmd`. Para probarlo con dos cuentas, sigue un perfil ya publicado desde una cuenta, abre Avisos y activa Sonido. Publica una foto o historia nueva desde la otra cuenta. La bandeja conserva avisos en Supabase y muestra los últimos 30 disponibles.
+
+Soporte IA aparece a la derecha después de entrar al sitio. Las preguntas habituales se resuelven con el catálogo de ELEVA. Para interpretar otras formulaciones, configura `OPENAI_API_KEY` en el `.env` del servidor y reinícialo. Puedes elegir el modelo mediante `OPENAI_SUPPORT_MODEL`. Cuando la consulta queda fuera del catálogo o el servicio no está disponible, el chat ofrece el contacto de administración por Telegram.
+

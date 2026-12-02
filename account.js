@@ -1,3 +1,5 @@
+import {syncNotices} from './notices.js';
+import {syncSupport} from './support-client.js';
 import {termsDetails} from './community.js';
 import {welcome,blockedPanel,creatorTools} from './studio.js';
 import {previews} from './preview.js';
@@ -8,7 +10,7 @@ function need(){if(!state.db)throw Error('Las cuentas están disponibles en la v
 async function connect(){const config=await (await fetch('/config.json')).json();if(!config.key)return;
  await new Promise((yes,no)=>{const s=document.createElement('script');s.src='/vendor/supabase.js';s.onload=yes;s.onerror=()=>no(Error('Ejecuta npm install para cargar el cliente local.'));document.head.append(s)});
  state.db=window.supabase.createClient(config.url,config.key);
- state.db.auth.onAuthStateChange((event)=>{if(['SIGNED_OUT','SIGNED_IN','USER_UPDATED'].includes(event)){clearTimeout(refreshTimer);refreshTimer=setTimeout(async()=>{try{await reload();if(!$('#dialog').open)await render()}catch(e){toast(e.message)}},150)}});
+ state.db.auth.onAuthStateChange((event)=>{if(event==='SIGNED_OUT'){syncNotices(null);syncSupport(null)}if(['SIGNED_OUT','SIGNED_IN','USER_UPDATED'].includes(event)){clearTimeout(refreshTimer);refreshTimer=setTimeout(async()=>{try{await reload();if(!$('#dialog').open)await render()}catch(e){toast(e.message)}},150)}});
 }
 async function withUrls(items){if(!items.length)return [];const data=await checked(state.db.storage.from('portafolios').createSignedUrls(items.map(x=>x.path),600));return items.map((x,i)=>({...x,url:data[i]?.signedUrl||''}))}
 async function reload(){if(!state.db)return;const {data,error}=await state.db.auth.getSession();if(error)throw error;state.user=data.session?.user||null;state.adminSchemaReady=true;

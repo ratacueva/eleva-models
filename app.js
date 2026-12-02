@@ -1,3 +1,5 @@
+import {syncNotices} from './notices.js';
+import {syncSupport} from './support-client.js';
 import {community,support,termsDetails} from './community.js';
 import {studioActions,studioAction} from './studio.js';
 import {homeCards,homeOrderControl,directory,discoveryAction,followingFeed,remember} from './discovery.js';
@@ -18,6 +20,7 @@ function homepage(){
  <section class="home-portfolios"><div class="heading"><div><h1>Portafolios <em>editoriales</em></h1><p class="sub">${profiles.length} ${state.preview?'perfiles de muestra':'perfiles publicados'}</p></div>${homeOrderControl()}</div><div id="home-grid">${homeCards()}</div><div class="home-discover">${link('Explorar con filtros →','directorio')}</div></section></div>`;
 }
 function nav(){
+ syncSupport(state.user?.id||null);syncNotices(state.me?.status==='activa'?state.user?.id||null:null);
  const me=state.me,route=location.hash.slice(1).split('/')[0]||'inicio';
  const item=(text,path)=>`<a class="nav-item" href="#${path}" ${route===path?'aria-current="page"':''}>${text}</a>`;
  const menu=(label,body,cls='')=>`<details class="quick-menu"><summary class="${cls}">${label}</summary><div class="quick-list">${body}</div></details>`;

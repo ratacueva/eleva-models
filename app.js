@@ -1,6 +1,6 @@
 import {syncNotices} from './notices.js';
 import {syncSupport} from './support-client.js';
-import {community,support,termsDetails} from './community.js';
+import {support} from './community.js';
 import {studioActions,studioAction} from './studio.js';
 import {homeCards,homeOrderControl,directory,discoveryAction,followingFeed,remember} from './discovery.js';
 import {storySeen} from './stories.js';
@@ -42,7 +42,6 @@ function animate(){sectionObserver?.disconnect();const items=[...main.querySelec
 async function render(){if($('#site').hidden)return;let seq=++revision;nav();let hash=location.hash.slice(1),html='';stopAdmin();try{
  if(hash.split('/')[0]==='panel')html=state.me?.role==='admin'?await adminPanel():await accountPanel(hash.split('/')[1]);
  else if(hash==='directorio')html=section('explorar','Casting & portafolios','Explorar <em>modelos</em>',directory())+await repostSection();
- else if(hash.split('/')[0]==='normas')html=community(hash.split('/')[1]);
  else if(['planes','como','verificacion','faq','contacto','ayuda'].includes(hash))html=support(hash);
  else if(hash==='siguiendo')html=followingFeed();
  else if(hash==='favoritos')html=section('guardados','Tu selección','Mis favoritos',state.user?`<div class="grid">${state.profiles.filter(p=>state.favs.has(p.id)).map(card).join('')||'<p>Aún no tienes favoritos visibles.</p>'}</div>`:btn('Iniciar sesión','login'));
@@ -50,13 +49,19 @@ async function render(){if($('#site').hidden)return;let seq=++revision;nav();let
  else html=homepage();if(seq!==revision)return;main.innerHTML=html;watchFeed();main.classList.remove('enter');void main.offsetWidth;main.classList.add('enter');animate();if(hash&&document.getElementById(hash))document.getElementById(hash).scrollIntoView();else scrollTo(0,0);if(hash.split('/')[0]==='panel'&&state.me?.role==='admin')watchAdmin()
  }catch(e){if(seq===revision)main.textContent=e.message}}
 function contract(plan='Básico'){if(!plans[plan])plan='Básico';modal(`<div class="kicker">Contratación manual</div><h2>Publicar anuncio</h2><ol><li>Elige tu plan: ${state.me?.role==='creadora'?esc(plan):select('Plan semanal','plan',Object.keys(plans),plan)}</li><li>Contacta al administrador por Telegram.</li><li>Coordina el pago y los extras con @sktr_wyst.</li><li>El administrador activa tu anuncio cuando tu perfil está listo.</li></ol>${state.me?.role==='creadora'?form('requestPlan',select('Solicitar plan','plan',Object.keys(plans),plan),'Enviar solicitud a administración'):''}${tg()}`)} 
-document.addEventListener('click',async e=>{const b=e.target.closest('[data-action]');if(!b)return;const a=b.dataset.action,id=b.dataset.id;try{if(a==='gateRules'){modal('<h2>Términos y comunidad</h2>'+termsDetails());return}if(['storyPrev','storyForward','storyPause'].includes(a))return;if(studioActions.includes(a))await studioAction(a,id);else if(['discoveryMode','stylePreference','discoveryView'].includes(a))discoveryAction(a,id);else if(['follow','followingList','modelContact','report','closeReport'].includes(a))await profileAction(a,id);else if(a==='contract')contract(id);else if(a==='zoom')modal(`<img class="portrait" src="${esc(id)}" alt="Fotografía ampliada">`);else if(['feedComments','feedLike','feedRepost','photo','photoLike','photoStyle','photoShot','photoSave','commentHeart','photoRepost','story','storyNext','storyLike','live','liveEmoji'].includes(a))await socialAction(a,id,b);else if(a==='contact'){const p=state.profiles.find(p=>p.id===id);if(p.contact){window.open('https://t.me/'+encodeURIComponent(p.contact),'_blank','noopener');await rpc('track_profile',{target:id,kind:'contact'})}}else if(a==='adminEmailProof')await accountAction(a,id);else if(a.startsWith('admin'))await adminAction(a,id);else await accountAction(a,id)}catch(err){toast(err.message)}});
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-action]');if(!b)return;const a=b.dataset.action,id=b.dataset.id;try{if(['storyPrev','storyForward','storyPause'].includes(a))return;if(studioActions.includes(a))await studioAction(a,id);else if(['discoveryMode','stylePreference','discoveryView'].includes(a))discoveryAction(a,id);else if(['follow','followingList','modelContact','report','closeReport'].includes(a))await profileAction(a,id);else if(a==='contract')contract(id);else if(a==='zoom')modal(`<img class="portrait" src="${esc(id)}" alt="Fotografía ampliada">`);else if(['feedComments','feedLike','feedRepost','photo','photoLike','photoStyle','photoShot','photoSave','commentHeart','photoRepost','story','storyNext','storyLike','live','liveEmoji'].includes(a))await socialAction(a,id,b);else if(a==='contact'){const p=state.profiles.find(p=>p.id===id);if(p.contact){window.open('https://t.me/'+encodeURIComponent(p.contact),'_blank','noopener');await rpc('track_profile',{target:id,kind:'contact'})}}else if(a==='adminEmailProof')await accountAction(a,id);else if(a.startsWith('admin'))await adminAction(a,id);else await accountAction(a,id)}catch(err){toast(err.message)}});
 document.addEventListener('submit',async e=>{const f=e.target;if(!f.dataset.form)return;e.preventDefault();const b=e.submitter;b.disabled=true;try{if(['liveChat','photoComment'].includes(f.dataset.form)){await socialSubmit(f);return}if(f.dataset.form.startsWith('admin'))await adminSubmit(f);else await accountSubmit(f);close();await reload();await render();if(['adminPlan','adminVerify'].includes(f.dataset.form)&&location.hash.split('/')[0]==='#panel'&&state.me?.role==='admin'){try{await adminAction('adminAccount',f.dataset.id)}catch(error){toast('Cambio guardado. '+error.message)}}}catch(err){f.querySelector('.bad').textContent=err.message}finally{b.disabled=false}});
 $('#theme').onclick=()=>{const t=document.documentElement.dataset.theme==='dark'?'light':'dark';document.documentElement.dataset.theme=t;localStorage.setItem('eleva-theme',t);nav()};
 $('#close').onclick=close;
 addEventListener('scroll',()=>{$('header').classList.toggle('scrolled',scrollY>8);if(!reduced.matches&&scrollY<800)$('.hero')?.style.setProperty('--offset',Math.min(18,scrollY*.07)+'px')},{passive:true});
 async function recordVisit(){if(!location.hash.startsWith('#perfil/'))return;const id=location.hash.split('/')[1];remember('visited',id);if(previews.some(p=>p.id===id)){sessionStorage.setItem('visits-'+id,String(Number(sessionStorage.getItem('visits-'+id)||0)+1))}else if(state.profiles.some(p=>p.id===id)){state.visit={target:id,token:crypto.randomUUID()};await Promise.all([rpc('track_profile',{target:id,kind:'visit'}),rpc('visit_session',{target:id,visit_id:state.visit.token})])}}
-addEventListener('hashchange',async(event)=>{close();try{if(state.db)await reload();const oldParts=new URL(event.oldURL).hash.split('/'),nextParts=location.hash.split('/');if(oldParts[0]!==nextParts[0]||oldParts[1]!==nextParts[1])await recordVisit()}catch(e){toast(e.message)}await render()});
+function redirectLegacyTerms(){
+ const [page,topic]=location.hash.slice(1).split('/');
+ if(page!=='normas')return false;
+ location.replace('/terminos-y-condiciones.html'+(topic?'#'+encodeURIComponent(topic):''));
+ return true;
+}
+addEventListener('hashchange',async(event)=>{if(redirectLegacyTerms())return;close();try{if(state.db)await reload();const oldParts=new URL(event.oldURL).hash.split('/'),nextParts=location.hash.split('/');if(oldParts[0]!==nextParts[0]||oldParts[1]!==nextParts[1])await recordVisit()}catch(e){toast(e.message)}await render()});
 // Re-read the shared directory when returning from another browser or tab.
 let refreshingListings=false,focusRefresh;
 async function refreshListings(){
@@ -80,5 +85,9 @@ addEventListener('focus',queueDirectoryRefresh);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)queueDirectoryRefresh()});
 setInterval(refreshListings,60000);
 async function openSite(){sessionStorage.setItem('eleva-adult','yes');$('#gate').hidden=true;$('#site').hidden=false;state.profiles=previews;await render();try{await connect();await reload();await recordVisit();await render()}catch(e){toast(e.message)}}
-$('#adult').onclick=openSite;if(sessionStorage.getItem('eleva-adult')==='yes')openSite();else $('#gate').hidden=false;
+$('#adult').onclick=openSite;
+if(!redirectLegacyTerms()){
+ if(sessionStorage.getItem('eleva-adult')==='yes')openSite();
+ else $('#gate').hidden=false;
+}
 export {render};

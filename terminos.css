@@ -1,0 +1,36 @@
+.terms-page .bar { justify-content: space-between; }
+.terms-home,.terms-return { color: var(--gold); font-size: .9rem; text-decoration: underline; text-underline-offset: .22em; }
+.terms-title { padding: clamp(30px,6vw,80px) 0 clamp(24px,3vw,44px); border-bottom: 1px solid var(--line); }
+.terms-title h1 { font-size: clamp(2.5rem,5.8vw,5.4rem); line-height: 1.05; margin: 0; }
+.terms-title p { margin: .65rem 0 .35rem; }
+.terms-layout { display: grid; grid-template-columns: minmax(175px,245px) minmax(0,1fr); gap: clamp(24px,5vw,85px); margin: 2rem 0; }
+.terms-index { display: block; margin: 0; align-self: start; position: sticky; top: 90px; max-height: calc(100dvh - 110px); overflow: auto; padding: 1rem 1.2rem; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; }
+.terms-index h2 { font: 650 1rem/1.4 var(--sans); letter-spacing: 0; margin: 0; }
+.terms-index ol { display: grid; gap: .55rem; margin: .8rem 0 0; padding-left: 1.45rem; }
+.terms-index li::marker { color: var(--gold); }
+.terms-index a { display: block; font-size: .9rem; }
+.terms-index a:hover,.terms-index a:focus-visible { color: var(--gold); text-decoration: underline; }
+.terms-text { max-width: 76ch; }
+.terms-text section,.terms-index,#documento { scroll-margin-top: 90px; }
+.terms-text section { padding-bottom: 2rem; margin-bottom: 2rem; border-bottom: 1px solid var(--line); }
+.terms-text h2 { font-size: clamp(1.9rem,3.2vw,3rem); margin: 0 0 1.2rem; }
+.terms-text h3 { font: 650 1.05rem/1.45 var(--sans); letter-spacing: 0; margin: 1.3rem 0 .25rem; }
+.terms-text p { color: var(--muted); margin: 0; line-height: 1.72; }
+.terms-text .model-web,.terms-return { display: inline-block; margin: .9rem 1rem 0 0; }
+.terms-skip { position: fixed; top: 6px; left: 8px; z-index: 8; padding: .45rem; background: var(--panel); transform: translateY(-160%); }
+.terms-skip:focus { transform: none; }
+@media(max-width:760px) {
+  .terms-layout { display: block; }
+  .terms-index { position: static; max-height: none; margin-bottom: 2rem; }
+  .terms-text section,.terms-index,#documento { scroll-margin-top: 70px; }
+  .terms-page .bar { min-height: 54px; }
+}
+@media print {
+  .terms-page { color: black; background: white; font-size: 11pt; }
+  .terms-page header,.terms-page footer,.terms-index,.terms-return,.terms-skip { display: none; }
+  .terms-layout { display: block; }
+  .terms-title,.terms-text section { padding: 0 0 12pt; }
+  .terms-text { max-width: none; }
+  .terms-text p,.terms-title small,.terms-title em { color: black; }
+  .terms-text h2,.terms-text h3 { break-after: avoid; }
+}

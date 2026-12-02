@@ -137,13 +137,13 @@ begin
 end $$;
 revoke all on function public.claim_admin_seat() from public,anon;
 grant execute on function public.claim_admin_seat() to authenticated;
-create function public.reserve_admin_seat(position smallint,address text) returns text language plpgsql security definer set search_path='' as $$
+create function public.reserve_admin_seat(seat_number smallint,address text) returns text language plpgsql security definer set search_path='' as $$
 declare mail text:=lower(trim(address)); uid uuid;
 begin
- if position not in (1,2) or mail !~ '^[^ @]+@[^ @]+[.][^ @]+$' then raise exception 'Revisa el correo y el puesto';end if;
- insert into public.admin_seats(slot,email) values(position,mail) on conflict(slot) do nothing;
- if not exists(select from public.admin_seats where slot=position and email=mail) then raise exception 'Puesto ya reservado';end if;
- return case when exists(select from public.admin_seats where slot=position and account is not null) then 'Activo' else 'Pendiente de registro y confirmación de correo' end;
+ if seat_number not in (1,2) or mail !~ '^[^ @]+@[^ @]+[.][^ @]+$' then raise exception 'Revisa el correo y el puesto';end if;
+ insert into public.admin_seats(slot,email) values(seat_number,mail) on conflict(slot) do nothing;
+ if not exists(select from public.admin_seats where slot=seat_number and email=mail) then raise exception 'Puesto ya reservado';end if;
+ return case when exists(select from public.admin_seats where slot=seat_number and account is not null) then 'Activo' else 'Pendiente de registro y confirmación de correo' end;
 end $$;
 revoke all on function public.reserve_admin_seat(smallint,text) from public,anon,authenticated;
 grant execute on function public.reserve_admin_seat(smallint,text) to service_role;

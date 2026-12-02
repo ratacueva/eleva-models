@@ -41,8 +41,44 @@ export function discoveryAction(a,id){
  }
  redraw();
 }
+let homeOrder='featured',homeView='modelos';
+
+function sortedProfiles(){
+ const rows=[...state.profiles];
+ if(homeOrder==='name')return rows.sort((a,b)=>a.name.localeCompare(b.name,'es'));
+ if(homeOrder==='new')return rows.sort((a,b)=>(Date.parse(b.first_publication)||0)-(Date.parse(a.first_publication)||0));
+ return rows.sort((a,b)=>Number(Boolean(b.extras?.includes('Destacada')))-Number(Boolean(a.extras?.includes('Destacada'))));
+}
+function postActions(p,m){
+ if(p.demo)return btn('Ver fotografía','photo',m.id,'model-text');
+ return '<div class="post-actions">'+btn('♡ Me gusta','feedLike',m.id,'feed-action')+btn('Comentar','feedComments',m.id,'feed-action')+btn('↻ Repost','feedRepost',m.id,'feed-action')+'</div>';
+}
+function stream(profiles,empty){
+ const posts=profiles.flatMap(p=>p.gallery.map(m=>({p,m}))).sort((a,b)=>(Date.parse(b.m.created_at||b.p.first_publication)||0)-(Date.parse(a.m.created_at||a.p.first_publication)||0));
+ return '<div class="feed-stream">'+(posts.map(({p,m})=>`<article class="stream-post"><a class="post-byline" href="#perfil/${esc(p.id)}"><img src="${esc(p.cover)}" alt=""><span><strong>${esc(p.name)}</strong><small>${esc([p.specialty,p.city].filter(Boolean).join(' · '))}</small></span></a>${btn(`<img alt="Fotografía de ${esc(p.name)}" src="${esc(m.url)}" loading="lazy">`,'photo',m.id,'post-image')}<div class="post-foot">${postActions(p,m)}${m.created_at?`<time datetime="${esc(m.created_at)}">${esc(new Date(m.created_at).toLocaleDateString('es-PE',{day:'numeric',month:'short'}))}</time>`:''}</div></article>`).join('')||empty)+'</div>';
+}
+export function homeOrderControl(){
+ return `<div class="home-controls"><div class="view-switch" aria-label="Vista del inicio">${[['modelos','Modelos'],['publicaciones','Publicaciones']].map(([v,t])=>`<button type="button" data-home-view="${v}" aria-pressed="${v===homeView}">${t}</button>`).join('')}</div><label class="order-control" ${homeView==='publicaciones'?'hidden':''}><span>Ordenar</span><select id="home-order">${[['featured','Destacadas primero'],['new','Más recientes'],['name','Nombre · A–Z']].map(([v,t])=>`<option value="${v}" ${v===homeOrder?'selected':''}>${t}</option>`).join('')}</select></label></div>`;
+}
+export function homeCards(){
+ if(homeView==='publicaciones')return stream(state.profiles,'<p>Aún no hay fotografías publicadas.</p>');
+ return '<div class="grid home-grid">'+(sortedProfiles().map(card).join('')||'<p>Aún no hay portafolios publicados.</p>')+'</div>';
+}
+document.addEventListener('change',e=>{
+ if(e.target.id!=='home-order')return;
+ homeOrder=e.target.value;
+ document.querySelector('#home-grid').innerHTML=homeCards();
+});
+document.addEventListener('click',e=>{
+ const choice=e.target.closest('[data-home-view]');
+ if(!choice)return;
+ homeView=choice.dataset.homeView;
+ choice.parentElement.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b===choice)));
+ document.querySelector('.order-control').hidden=homeView==='publicaciones';
+ document.querySelector('#home-grid').innerHTML=homeCards();
+});
 export function followingFeed(){
  const demos=JSON.parse(localStorage.getItem('eleva-preview-follows')||'[]');
- const posts=state.profiles.filter(p=>p.following||(p.demo&&demos.includes(p.id))).flatMap(p=>p.gallery.map(m=>({p,m}))).sort((a,b)=>Date.parse(b.m.created_at||0)-Date.parse(a.m.created_at||0));
- return `<section class="section"><h1>Siguiendo</h1><div class="model-photos">${posts.map(({p,m})=>`<article class="explore-shot">${btn(`<img src="${esc(m.url)}" alt="Abrir publicación de ${esc(p.name)}">`,'photo',m.id,'model-tile')}<div>${link(esc(p.name),'perfil/'+p.id,'shot-author')}</div></article>`).join('')||'<p>Sigue un perfil desde su portafolio para ver aquí sus fotos.</p>'}</div>${link('Explorar modelos','directorio')}</section>`;
+ const profiles=state.profiles.filter(p=>p.following||(p.demo&&demos.includes(p.id)));
+ return `<section class="section following-page"><div class="heading"><h1>Siguiendo</h1>${link('Explorar modelos','directorio')}</div>${stream(profiles,'<div class="empty-state"><h3>Tu selección empieza aquí</h3><p>Sigue a una modelo desde su portafolio para ver sus nuevas fotos.</p>'+link('Descubrir perfiles','directorio','gold')+'</div>')}</section>`;
 }

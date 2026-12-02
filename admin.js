@@ -18,30 +18,47 @@ function auditValue(value){
  return Object.entries(value).filter(([,v])=>v!==null&&v!==undefined&&(!Array.isArray(v)||v.length)).map(([k,v])=>`<span><b>${esc(k)}</b> ${esc(k==='vence'?when(v):Array.isArray(v)?v.join(', '):v)}</span>`).join(' · ');
 }
 function history(entries){return entries.map(l=>`<details><summary>${esc(l.action)} · ${esc(byId(l.target)?.name)} · ${when(l.created_at)}</summary><p>${esc(l.reason)}</p><small>${esc(byId(l.admin_id)?.email)}</small>${l.details?.antes!==undefined?`<p>Antes · ${auditValue(l.details.antes)}</p><p>Después · ${auditValue(l.details.después)}</p>`:''}</details>`).join('')||'<p>Sin antecedentes registrados.</p>';}
-function inbox(){
- const groups=new Map();for(const r of reports){if(!groups.has(r.target))groups.set(r.target,[]);groups.get(r.target).push(r);}
+function inbox(openOnly){
+ const groups=new Map();for(const r of reports){if(openOnly&&r.status==='resuelto')continue;if(!groups.has(r.target))groups.set(r.target,[]);groups.get(r.target).push(r);}
  return [...groups].map(([id,items])=>`<section class="box"><h3>${esc(byId(id)?.name)} · ${items.length} denuncia(s)</h3>${items.map(r=>`<article class="ops-row"><div><strong>${esc(r.reason)}</strong><p>${esc(r.description)}</p><small>Envió ${esc(byId(r.reporter)?.name)} · ${when(r.created_at)} · ${esc(r.status)} · ${esc(byId(r.assigned_to)?.name||'Sin asignar')} ${esc(r.outcome)}</small></div>${r.status==='resuelto'?'':r.assigned_to===state.user.id?btn('Resolver','adminReport',r.id):!r.assigned_to?btn('Me encargo','adminClaim',r.id):''}</article>`).join('')}</section>`).join('')||'<p>La bandeja está al día.</p>';
 }
 const sections={inicio:'Resumen',cuentas:'Cuentas',reportes:'Denuncias',apelaciones:'Apelaciones',registro:'Historial'};
+const groupLinks=[
+ ['Gestión',[['inicio','Resumen'],['cuentas','Cuentas y planes']]],
+ ['Moderación',[['reportes','Denuncias'],['apelaciones','Apelaciones'],['registro','Historial de acciones']]]
+];
+const adminLink=(key,label)=>`<a href="#panel/${key}" ${section===key?'aria-current="page"':''}>${label}</a>`;
+const filterLinks=(key,scope,openLabel)=>`<div class="ops-tabs"><a href="#panel/${key}" ${scope!=='todos'?'aria-current="page"':''}>${openLabel}</a><a href="#panel/${key}/todos" ${scope==='todos'?'aria-current="page"':''}>Todos los casos</a></div>`;
+let accountRoute='';
 async function adminPanel(){
+ const [,key,scope]=location.hash.slice(1).split('/');
+ section=Object.hasOwn(sections,key)?key:'inicio';
+ if(section==='cuentas'&&accountRoute!==location.hash){
+  expiry=scope==='vencen';pending=scope==='pendientes';filters={role:'Todos',plan:'Todos',status:'Todos'};
+ }
+ accountRoute=location.hash;
  if(state.me?.status!=='activa')return '<p>Acceso administrativo inactivo.</p>';
  if(state.adminSchemaReady===false)return '<section class="section"><h1>Centro de control</h1><p role="status">Supabase aún no tiene disponible la actualización de administración. Ejecuta Actualizar-Supabase.cmd en la carpeta de ELEVA y vuelve a entrar.</p></section>';
  [accounts,reports,logs,appeals]=await Promise.all(['accounts','reports','moderation_log','appeals'].map(allRows));
  let content='';
- if(section==='inicio')content=`<div class="ops-cards">${[['reportes','Denuncias abiertas',reports.filter(r=>r.status!=='resuelto').length],['pendientes','Planes por activar',accounts.filter(p=>p.requested_plan).length],['vencen','Vencen en siete días',accounts.filter(expiring).length],['apelaciones','Apelaciones pendientes',appeals.filter(a=>!a.decision).length]].map(([k,v,n])=>btn('<strong>'+n+'</strong>'+v,'adminSection',k,'ops-count')).join('')}</div>${btn('Cambiar mis credenciales','adminCredentials')}`;
+ if(section==='inicio'){
+  const open=reports.filter(r=>r.status!=='resuelto');
+  const tasks=[['cuentas/pendientes','Planes por activar',accounts.filter(p=>p.requested_plan).length],['reportes','Denuncias abiertas',open.length],['apelaciones','Apelaciones pendientes',appeals.filter(a=>!a.decision).length],['cuentas/vencen','Vencen en siete días',accounts.filter(expiring).length]];
+  content=`<div class="ops-cards">${tasks.map(([path,label,count])=>`<a class="ops-count" href="#panel/${path}"><span>${label}</span><strong>${count}</strong><span class="ops-arrow" aria-hidden="true">↗</span></a>`).join('')}</div>
+  <section class="ops-surface"><div class="heading"><h3>Denuncias recientes</h3><a class="model-web" href="#panel/reportes">Ver bandeja</a></div>${open.slice(0,4).map(r=>`<div class="ops-row"><div><strong>${esc(r.reason)}</strong><p>${esc(byId(r.target)?.name||'Perfil')} · ${esc(byId(r.assigned_to)?.name||'Sin asignar')}</p></div><small>${when(r.created_at)}</small></div>`).join('')||'<p class="sub">La bandeja está al día.</p>'}</section>`;
+ }
  if(section==='cuentas')content=`<div id="adminfilters" class="filters">${input('Buscar nombre, correo o ID','search',filters.search||'','type="search"').replace('type="text"','')}${filterField('Rol','role',['cliente','creadora','admin'])}${filterField('Plan','plan',['Sin plan',...Object.keys(plans)])}${filterField('Estado','status',['activa','suspendida','bloqueada'])}<label class="check"><input type="checkbox" name="expiry" ${expiry?'checked':''}> Vence en siete días</label><label class="check"><input type="checkbox" name="pending" ${pending?'checked':''}> Solicitud de plan</label></div><div id="accounts">${table()}</div>`;
- if(section==='reportes')content=inbox();
+ if(section==='reportes')content=filterLinks('reportes',scope,'Abiertas')+inbox(scope!=='todos');
  if(section==='registro')content=history(logs);
- if(section==='apelaciones')content=appeals.map(v=>`<section class="box"><h3>${esc(byId(v.target)?.name)}</h3><p>${esc(v.message)}</p><small>${when(v.created_at)} · ${esc(v.decision||'Pendiente')}</small>${v.decision?`<p>${esc(v.response)}</p>`:btn('Revisar solicitud','adminAppeal',v.id)}</section>`).join('')||'<p>Sin solicitudes de revisión.</p>';
- return `<section class="section"><div class="kicker">Administración</div><h1>Centro de control</h1><div class="private-layout"><nav class="panel-nav" aria-label="Administración">${Object.entries(sections).map(([k,v])=>btn(v,'adminSection',k).replace('type="button"',`aria-pressed="${k===section}" type="button"`)).join('')}</nav><section class="stack"><h2>${sections[section]}</h2>${content}<small id="rtstatus" role="status"></small></section></div></section>`;
+ if(section==='apelaciones')content=filterLinks('apelaciones',scope,'Pendientes')+(appeals.filter(v=>scope==='todos'||!v.decision).map(v=>`<section class="box"><h3>${esc(byId(v.target)?.name)}</h3><p>${esc(v.message)}</p><small>${when(v.created_at)} · ${esc(v.decision||'Pendiente')}</small>${v.decision?`<p>${esc(v.response)}</p>`:btn('Revisar solicitud','adminAppeal',v.id)}</section>`).join('')||'<p>Sin solicitudes de revisión.</p>');
+ return `<section class="section ops-page"><div class="heading"><div><div class="kicker">Administración</div><h1>Centro de control</h1></div>${btn('Mi acceso','adminCredentials')}</div><div class="private-layout"><nav class="panel-nav ops-nav" aria-label="Administración">${groupLinks.map(([label,links])=>`<div class="ops-nav-group"><small>${label}</small>${links.map(([k,v])=>adminLink(k,v)).join('')}</div>`).join('')}</nav><section class="stack ops-work"><h2>${sections[section]}</h2>${content}<small id="rtstatus" role="status"></small></section></div></section>`;
 }
 document.addEventListener('input',e=>{if(!e.target.closest('#adminfilters'))return;const f=e.target;if(f.name==='expiry')expiry=f.checked;else if(f.name==='pending')pending=f.checked;else filters[f.name]=f.value;$('#accounts').innerHTML=table()});
-async function refreshAdmin(){if(location.hash.split('/')[0]!=='#panel'||state.me?.role!=='admin'||state.me.status!=='activa')return;try{const content=await adminPanel();if(location.hash.split('/')[0]==='#panel'&&state.me?.role==='admin'&&!$('#dialog').open&&!document.activeElement?.closest('#adminfilters')){$('#main').innerHTML=content;const el=$('#rtstatus');if(el)el.textContent='Cuentas sincronizadas'}}catch(e){toast(e.message)}}
+async function refreshAdmin(){if(location.hash.split('/')[0]!=='#panel'||state.me?.role!=='admin'||state.me.status!=='activa')return;const route=location.hash;try{const content=await adminPanel();if(location.hash===route&&state.me?.role==='admin'&&!$('#dialog').open&&!document.activeElement?.closest('#adminfilters')){$('#main').innerHTML=content;const el=$('#rtstatus');if(el)el.textContent='Cuentas sincronizadas'}}catch(e){toast(e.message)}}
 function stopAdmin(){if(ch){state.db.removeChannel(ch);ch=null}}
-function watchAdmin(){if(ch||!state.db||state.me?.status!=='activa')return;ch=state.db.channel('administracion');for(const table of ['accounts','reports','moderation_log'])ch.on('postgres_changes',{event:'*',schema:'public',table},()=>{if(!queued){queued=true;setTimeout(()=>{queued=false;refreshAdmin()},100)}});ch.subscribe(s=>{const el=$('#rtstatus');if(s==='SUBSCRIBED')refreshAdmin();if(el)el.textContent=s==='SUBSCRIBED'?'Actualizaciones en tiempo real activas':s==='CHANNEL_ERROR'?'Conexión en tiempo real interrumpida':s})}
+function watchAdmin(){if(ch||!state.db||state.me?.status!=='activa')return;ch=state.db.channel('administracion');for(const table of ['accounts','reports','moderation_log','appeals'])ch.on('postgres_changes',{event:'*',schema:'public',table},()=>{if(!queued){queued=true;setTimeout(()=>{queued=false;refreshAdmin()},100)}});ch.subscribe(s=>{const el=$('#rtstatus');if(s==='SUBSCRIBED')refreshAdmin();if(el)el.textContent=s==='SUBSCRIBED'?'Actualizaciones en tiempo real activas':s==='CHANNEL_ERROR'?'Conexión en tiempo real interrumpida':s})}
 const reason='<label>Motivo de la acción<textarea name="reason" minlength="3" maxlength="1000" required></textarea></label>';
 async function adminAction(a,id){if(state.me?.role!=='admin'||state.me.status!=='activa')throw Error('Se requiere administración activa.');
- if(a==='adminSection'){expiry=id==='vencen';pending=id==='pendientes';section=expiry||pending?'cuentas':id;if(expiry||pending)filters={role:'Todos',plan:'Todos',status:'Todos'};await refreshAdmin();return}
  if(a==='adminClaim'){await rpc('handle_report',{ticket:id,action:'tomar'});await refreshAdmin();return}
  if(a==='adminAppeal'){const item=appeals.find(x=>x.id===id);modal('<h2>Revisar apelación</h2><p>'+esc(item.message)+'</p>'+form(a,select('Decisión','decision',['Mantener sanción','Levantar sanción'])+reason,'Registrar decisión',id));return}
  if(a==='adminCredentials'){modal('<h2>Cambiar mis credenciales</h2>'+form('adminCredentials',input('Correo de acceso','email',state.me.email,'required','email')+input('Nueva contraseña (opcional)','password','','minlength="10" maxlength="128" autocomplete="new-password"','password'),'Actualizar mi acceso'));return}
@@ -66,7 +83,7 @@ async function adminAction(a,id){if(state.me?.role!=='admin'||state.me.status!==
  };f.oninput=preview;preview();}
  if(a==='adminText')$('#body select').onchange=e=>$('#body textarea[name=value]').value=p[e.target.value]||''
 }
-async function adminSubmit(f){const data=new FormData(f),b=Object.fromEntries(data),a=f.dataset.form;let target=f.dataset.id,task=b.task,payload={};if(a==='adminCredentials'){const updates={};if(b.email!==state.me.email)updates.email=b.email;if(b.password)updates.password=b.password;if(!Object.keys(updates).length)throw Error('Introduce una nueva contraseña o correo.');await checked(state.db.auth.updateUser(updates));toast('Cambio solicitado. Si cambiaste el correo, revisa el buzón local de Supabase.');return}
+async function adminSubmit(f){const data=new FormData(f),b=Object.fromEntries(data),a=f.dataset.form;let target=f.dataset.id,task=b.task,payload={};if(a==='adminCredentials'){const updates={};if(b.email!==state.me.email)updates.email=b.email;if(b.password)updates.password=b.password;if(!Object.keys(updates).length)throw Error('Introduce una nueva contraseña o correo.');await checked(state.db.auth.updateUser(updates));toast('Cambio solicitado. Si cambiaste el correo, revisa los mensajes de confirmación en tu correo.');return}
  if(a==='adminReport'){if(b.outcome==='retirar'&&!b.media)throw Error('Selecciona el contenido a retirar');await rpc('handle_report',{ticket:target,action:b.outcome,note:b.reason,media_id:b.media||null,days:Number(b.days||7)});return}
  if(a==='adminAppeal'){await rpc('review_appeal',{ticket:target,accept:b.decision==='Levantar sanción',note:b.reason});return}
  if(a==='adminStatus')payload={days:Number(b.days||7)};
@@ -76,6 +93,3 @@ async function adminSubmit(f){const data=new FormData(f),b=Object.fromEntries(da
  await rpc('admin_change',{target,task,reason:b.reason,payload});if(a==='adminMedia')await checked(state.db.storage.from('portafolios').remove([b.path]));toast('Acción guardada en el registro.')
 }
 export {adminPanel,adminAction,adminSubmit,watchAdmin,stopAdmin};
-
-
-

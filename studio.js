@@ -10,7 +10,7 @@ export function welcome(p){
  const steps=p.role==='creadora'?
   [btn('Completar mi perfil','edit'),btn('Añadir mi primera foto','foto'),btn('Comparar planes','planCompare')]:
   [link('Explorar portafolios','directorio'),link('Abrir mis favoritos','favoritos'),link('Ver a quién sigo','siguiendo')];
- return `<aside class="box"><h3>${p.role==='creadora'?'Tu primer portafolio':'Prepara tu primera selección'}</h3><ol>${steps.map(x=>'<li>'+x+'</li>').join('')}</ol>${btn('Terminar recorrido','welcomeDone')}</aside>`;
+ return `<aside class="box getting-started"><h3>${p.role==='creadora'?'Tu primer portafolio':'Prepara tu primera selección'}</h3><ol>${steps.map(x=>'<li>'+x+'</li>').join('')}</ol>${btn('Terminar recorrido','welcomeDone')}</aside>`;
 }
 export async function blockedPanel(){
  const list=await rpc('block_list');
@@ -31,14 +31,14 @@ async function analytics(photos){
  const points=days.map((d,i)=>[6+i*288/Math.max(1,days.length-1),84-d.visits*72/max].join(',')).join(' ');
  const ranked=[...data.photos].sort((a,b)=>b[statSort]-a[statSort]||a.id.localeCompare(b.id));
  const selector=(choices,selected,action)=>choices.map(([k,label])=>btn(label,action,k).replace('type="button"',`aria-pressed="${selected===k}" type="button"`)).join('');
- return `<section class="box"><h3>Del perfil al contacto</h3><div class="row">${selector([['7','7 días'],['30','30 días'],['mes','Este mes']],statPeriod,'statsPeriod')}</div>
- <div class="ops-cards">${[['Visitas al perfil',visits],['Pulsaron Contactar',contacts],['Porcentaje de contacto',(visits?Math.round(contacts/visits*100):0)+'%']].map(([t,n])=>`<div class="ops-count"><strong>${n}</strong>${t}</div>`).join('')}</div>
- <p>${delta>=0?'+':''}${delta} visitas frente a los ${days.length} días anteriores.</p>
- <svg class="trend" viewBox="0 0 300 96" role="img" aria-label="Tendencia diaria de visitas"><path d="M6 84H294" fill="none" stroke="currentColor" opacity=".25"/><polyline points="${points}" fill="none" stroke="currentColor" stroke-width="2.5"/></svg>
+ return `<section class="box analytics"><div class="heading"><h3>Actividad de tu perfil</h3><div class="row">${selector([['7','7 días'],['30','30 días'],['mes','Este mes']],statPeriod,'statsPeriod')}</div></div>
+ <div class="metric-grid">${[['Visitas al perfil',visits],['Clics en Contactar',contacts],['Porcentaje de contacto',(visits?Math.round(contacts/visits*100):0)+'%']].map(([t,n])=>`<div class="metric"><small>${t}</small><strong>${n}</strong></div>`).join('')}</div>
+ <p class="period-delta">${delta>=0?'+':''}${delta} visitas frente a los ${days.length} días anteriores.</p>
+ <h4>Visitas por día</h4><svg class="trend" viewBox="0 0 300 96" role="img" aria-label="Tendencia diaria de visitas"><path d="M6 84H294" fill="none" stroke="currentColor" opacity=".25"/><polyline points="${points}" fill="none" stroke="currentColor" stroke-width="2.5"/></svg>
  <small>${esc(days[0]?.day)} — ${esc(days.at(-1)?.day)} · Hora de Perú</small>
  <details><summary>Ver cifras diarias</summary>${days.map(d=>`<p>${esc(d.day)} · ${d.visits} visitas · ${d.contacts} pulsaron Contactar</p>`).join('')}</details>
  ${visits?'':`<p>Verás datos cuando alguien abra tu perfil publicado. Cada visita cuenta una vez.</p>${btn('Ver mi perfil público','ownPreview')}`}</section>
- <section class="box"><h3>Ranking de publicaciones</h3><div class="row">${selector([['opens','Aperturas'],['likes','Likes'],['saves','Guardados']],statSort,'statsSort')}</div>${ranked.map((r,i)=>{const p=photos.find(x=>x.id===r.id);return p?`<article class="ops-row"><img class="case-thumb" src="${esc(p.url)}" alt="Foto en posición ${i+1}"><div><strong>Puesto ${i+1}</strong><p>${r.opens} aperturas · ${r.likes} likes · ${r.saves} guardados</p></div>${btn('Usar como portada','cover',p.id)}</article>`:''}).join('')||'<p>Añade tu primera foto para medir su rendimiento.</p>'}<small>Likes y guardados vigentes añadidos en el periodo. Visitas y aperturas con fecha desde esta actualización.</small></section>`;
+ <section class="box"><h3>Ranking de publicaciones</h3><div class="row">${selector([['opens','Aperturas'],['likes','Me gusta'],['saves','Guardados']],statSort,'statsSort')}</div>${ranked.map((r,i)=>{const p=photos.find(x=>x.id===r.id);return p?`<article class="ops-row"><img class="case-thumb" src="${esc(p.url)}" alt="Foto en posición ${i+1}"><div><strong>Puesto ${i+1}</strong><p>${r.opens} aperturas · ${r.likes} me gusta · ${r.saves} guardados</p></div>${btn('Usar como portada','cover',p.id)}</article>`:''}).join('')||'<p>Añade tu primera foto para medir su rendimiento.</p>'}<small>Los «Me gusta» y los guardados cuentan las reacciones del periodo que siguen activas.</small></section>`;
 }
 export async function creatorTools(p,photos,tab){
  if(tab==='borradores')return draftShelf();

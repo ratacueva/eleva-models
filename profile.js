@@ -7,7 +7,7 @@ const demoFollows=()=>new Set(JSON.parse(localStorage.getItem('eleva-preview-fol
 const returnDate=value=>value?new Intl.DateTimeFormat('es-PE',{month:'long',year:'numeric',timeZone:'America/Lima'}).format(new Date(value)):'Sin fecha';
 function safeSite(value){try{const u=new URL(value);return ['http:','https:'].includes(u.protocol)&&!u.username&&!u.password?u:null}catch{return null}}
 async function profileView(p,previewDetails,requested="publicaciones"){
- const details=previewDetails??(p.demo?{visits:Number(sessionStorage.getItem('visits-'+p.id)||0),followers:Number(demoFollows().has(p.id)),following:0,is_following:demoFollows().has(p.id),joined:'2026-11-01T12:00:00Z',website:'https://example.com'}:await rpc('profile_summary',{target:p.id}));
+ const details=previewDetails??(p.demo?{visits:Number(sessionStorage.getItem('visits-'+p.id)||0),followers:Number(demoFollows().has(p.id)),following:0,is_following:demoFollows().has(p.id),joined:'2026-11-01T12:00:00Z'}:await rpc('profile_summary',{target:p.id}));
  if(!details)return '<p>Este perfil ya no está disponible.</p>';
  const hero=p.gallery.find(m=>m.id&&m.id===details.banner_photo)?.url||p.gallery[0]?.url||p.cover;
  const web=safeSite(details.website),first=p.name.split(' ')[0],own=!previewDetails&&state.user?.id===p.id;
@@ -23,7 +23,7 @@ async function profileView(p,previewDetails,requested="publicaciones"){
  return `<article class="model-page"><div class="model-banner"><img alt="" src="${esc(hero)}"></div><div class="model-layout"><aside class="model-info">
  <img class="model-avatar" src="${esc(p.cover)}" alt="Retrato de ${esc(p.name)}">${membership(p)}<h1>${esc(p.name)}</h1><p class="model-location">${esc([p.specialty,p.city].filter(Boolean).join(' · '))}</p><p>${esc(p.bio)}</p>
  ${web?`<a class="model-web" href="${esc(web.href)}" target="_blank" rel="noopener noreferrer">${esc(web.host+web.pathname.replace(/\/$/,''))} ↗</a>`:''}
- <div class="model-actions">${p.stories.length?btn("✨ Ver historia","story",p.id):""}${own?'':btn(details.is_following?'Siguiendo · dejar de seguir':'Seguir','follow',p.id,'gold')}${btn(state.favs.has(p.id)?'Guardado en favoritos':'Guardar favorito','favorite',p.id)}${btn('Contactar a '+esc(first),'modelContact',p.id)}</div>
+ <div class="model-actions">${p.stories.length?btn("✨ Ver historia","story",p.id):""}${own?'':btn(details.is_following?'Siguiendo · dejar de seguir':'Seguir','follow',p.id,'gold')}${p.demo?'':btn(state.favs.has(p.id)?'Guardado en favoritos':'Guardar favorito','favorite',p.id)}${p.contact?btn('Contactar a '+esc(first),'modelContact',p.id):''}</div>
  <dl class="model-metrics"><div><dt>Visitas al perfil</dt><dd>${details.visits}</dd></div><div><dt>Seguidores</dt><dd>${details.followers}</dd></div><div><dt>${btn('Siguiendo','followingList',p.id,'model-text')}</dt><dd>${details.following}</dd></div></dl>
  <small>Se unió en ${esc(returnDate(details.joined))}</small>${p.demo?'<small>Perfil de muestra</small>':''}
  ${!previewDetails&&!own&&state.user&&!p.demo?btn("Bloquear cuenta","blockAccount",p.id,"model-text"):""} ${btn('Denunciar perfil','report',p.id,'model-text')}</aside><section class="model-work"><nav class="profile-tabs" aria-label="Secciones del perfil">${navigation}</nav>${tab==='publicaciones'?'<div class="kicker">Portafolio</div><h2>Galería <em>fotográfica</em></h2>':`<h2>${tabs[tab]}</h2>`}${content}${link('Volver al directorio','directorio')}</section></div></article>`
@@ -43,4 +43,3 @@ async function profileAction(a,id){
 }
 document.addEventListener('input',e=>{if(e.target.name==='description'&&e.target.form?.dataset.form==='report')e.target.form.querySelector('[data-count-detail]').textContent=e.target.value.length+'/200'});
 export {profileView,profileAction};
-

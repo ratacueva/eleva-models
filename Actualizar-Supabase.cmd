@@ -10,6 +10,8 @@ call npx.cmd supabase db push --remote --dry-run
 if errorlevel 1 goto fallo
 call npx.cmd supabase db push --remote
 if errorlevel 1 goto fallo
+call npx.cmd supabase db query --remote --file "scripts\comprobar-admin.sql"
+if errorlevel 1 goto fallo
 call npm.cmd install
 if errorlevel 1 goto fallo
 echo Actualizacion completada. Abre Iniciar.cmd.

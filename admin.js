@@ -25,6 +25,7 @@ function inbox(){
 const sections={inicio:'Resumen',cuentas:'Cuentas',reportes:'Denuncias',apelaciones:'Apelaciones',registro:'Historial'};
 async function adminPanel(){
  if(state.me?.status!=='activa')return '<p>Acceso administrativo inactivo.</p>';
+ if(state.adminSchemaReady===false)return '<section class="section"><h1>Centro de control</h1><p role="status">Supabase aún no tiene disponible la actualización de administración. Ejecuta Actualizar-Supabase.cmd en la carpeta de ELEVA y vuelve a entrar.</p></section>';
  [accounts,reports,logs,appeals]=await Promise.all(['accounts','reports','moderation_log','appeals'].map(allRows));
  let content='';
  if(section==='inicio')content=`<div class="ops-cards">${[['reportes','Denuncias abiertas',reports.filter(r=>r.status!=='resuelto').length],['pendientes','Planes por activar',accounts.filter(p=>p.requested_plan).length],['vencen','Vencen en siete días',accounts.filter(expiring).length],['apelaciones','Apelaciones pendientes',appeals.filter(a=>!a.decision).length]].map(([k,v,n])=>btn('<strong>'+n+'</strong>'+v,'adminSection',k,'ops-count')).join('')}</div>${btn('Cambiar mis credenciales','adminCredentials')}`;

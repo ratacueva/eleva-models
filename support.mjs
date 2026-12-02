@@ -17,20 +17,58 @@ const faq=[
  ['favoritos',['Cómo guardo un favorito','Dónde veo mis favoritos','Cómo guardo un perfil'],'Desde una cuenta conectada, abre un perfil publicado y pulsa Guardar favorito. Consulta tu selección en el menú de tu cuenta → Favoritos.']
 ];
 const normalize=text=>text.toLowerCase().normalize('NFD').replace(/\p{M}/gu,'').replace(/[^a-z0-9 ]+/g,' ').replace(/\s+/g,' ').trim();
-const stop=new Set('a al de del el en es la las los me mi para por que se un una y como puedo son'.split(' '));
-function words(text){return new Set(normalize(text).split(' ').filter(w=>!stop.has(w)))}
+// Local FAQ retrieval uses weighted terms and abstains when topics compete.
+const stop=new Set('a al de del el en es la las los me mi mis para por que se un una y como puedo son tengo tienen cual cuanto cuantos cuantas quisiera quiero saber necesito hola favor porfavor sobre'.split(' '));
+const synonyms=new Map();
+for(const group of [
+ 'precio precios cuesta cuestan costo vale valen valor tarifa tarifas',
+ 'plan planes paquete paquetes membresia membresias',
+ 'publicar publico muestro mostrar',
+ 'perfil perfiles portafolio portafolios anuncio anuncios',
+ 'foto fotos fotografia fotografias imagen imagenes',
+ 'aviso avisos alerta alertas notificacion notificaciones',
+ 'silenciar silencio desactivar apagar apago desactivo muteo',
+ 'activar activo habilitar enciendo', 'sonido tono sonidos audio',
+ 'seguir sigo siguiendo', 'modelo modelos creadora creadoras',
+ 'guardar guardo guardados','favorito favoritos',
+ 'denuncia denuncio denunciar reportar reporto reporte',
+ 'registro registrarme registrarse inscribirme', 'cuenta cuentas',
+ 'comentar comento comentario comentarios',
+ 'historia historias', 'transmision directo vivo live'
+]){
+ const [term,...aliases]=group.split(' ');
+ for(const alias of [term,...aliases])synonyms.set(alias,term);
+}
+function words(text){
+ return new Set(normalize(text).split(' ').filter(w=>w&&!stop.has(w)).map(w=>synonyms.get(w)||w));
+}
+const corpus=faq.map(([,examples,answer])=>({answer,examples:examples.map(words),exact:examples.map(normalize)}));
+const topicFrequency=new Map();
+for(const topic of corpus){
+ const vocabulary=new Set(topic.examples.flatMap(sample=>[...sample]));
+ for(const term of vocabulary)topicFrequency.set(term,(topicFrequency.get(term)||0)+1);
+}
+const weight=term=>1+Math.log((1+corpus.length)/(1+(topicFrequency.get(term)||0)));
+const mass=terms=>[...terms].reduce((sum,term)=>sum+weight(term),0);
 function matchLocal(question){
- const query=normalize(question);
- const tokens=words(query);
- for(const [,examples,answer] of faq){
-  for(const ex of examples){
-   if(query===normalize(ex))return answer;
-   const other=words(ex);
-   if(tokens.size<2||other.size<2)continue;
-   const shared=[...tokens].filter(t=>other.has(t)).length;
-   if(shared>=2&&shared/Math.max(other.size,tokens.size)>=0.85)return answer;
+ const normalized=normalize(question),exact=corpus.find(topic=>topic.exact.includes(normalized));
+ if(exact)return exact.answer;
+ const query=words(normalized);
+ if(query.size<2)return;
+ const queryMass=mass(query);
+ const best=corpus.map(topic=>{
+  let score=0;
+  for(const sample of topic.examples){
+   const shared=[...query].filter(term=>sample.has(term));
+   if(shared.length<2)continue;
+   const overlap=mass(shared),sampleMass=mass(sample);
+   if(overlap/queryMass>=0.85&&overlap/sampleMass>=0.58){
+    score=Math.max(score,2*overlap/(queryMass+sampleMass));
+   }
   }
- }
+  return {answer:topic.answer,score};
+ }).sort((a,b)=>b.score-a.score);
+ if(best[0].score>=0.77&&best[0].score-best[1].score>=0.08)return best[0].answer;
 }
 const usage=new Map();
 let since=0,total=0,inFlight=0;

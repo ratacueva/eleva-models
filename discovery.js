@@ -15,7 +15,7 @@ function results(){
  let rows=state.profiles.filter(matches).sort((a,b)=>Number(muted.includes(a.specialty))-Number(muted.includes(b.specialty)));
  if(filters.mode==='new')rows=rows.filter(p=>Date.parse(p.first_publication)>=Date.now()-30*86400000).sort((a,b)=>Date.parse(b.first_publication)-Date.parse(a.first_publication));
  if(filters.mode==='random')rows=draw.map(id=>rows.find(p=>p.id===id)).filter(Boolean);
- if(view==='fotos')return rows.flatMap(p=>p.gallery.map(m=>`<article class="explore-shot">${btn(`<img src="${esc(m.url)}" loading="lazy" alt="Publicación de ${esc(p.name)}">`,'photo',m.id,'model-tile')}<div>${link(esc(p.name),'perfil/'+p.id,'shot-author')}<small>${esc(p.specialty)} · ${esc(p.city)}</small></div></article>`)).join('')||'<p>No hay publicaciones para estos filtros.</p>';
+ if(view==='fotos')return rows.flatMap(p=>p.gallery.map(m=>`<article class="explore-shot">${link(`<img src="${esc(m.url)}" loading="lazy" alt="Ver perfil de ${esc(p.name)}">`,'perfil/'+p.id,'model-tile')}<div>${link(esc(p.name),'perfil/'+p.id,'shot-author')}<small>${esc(p.specialty)} · ${esc(p.city)}</small></div></article>`)).join('')||'<p>No hay publicaciones para estos filtros.</p>';
  return rows.map(p=>`<div>${card(p)}${p.slots?.some(s=>s.urgent&&s.day>=limaDay())?`<small class="slot-tag">⚡ Cupo · ${esc(p.slots.find(s=>s.urgent&&s.day>=limaDay()).day)}</small>`:''}${btn(muted.includes(p.specialty)?'Restaurar este estilo':'Ver menos de este estilo','stylePreference',p.specialty,'model-text')}</div>`).join('')||'<p>No hay coincidencias. Prueba otra fecha o cambia los filtros.</p>';
 }
 export function directory(){
@@ -44,5 +44,5 @@ export function discoveryAction(a,id){
 export function followingFeed(){
  const demos=JSON.parse(localStorage.getItem('eleva-preview-follows')||'[]');
  const posts=state.profiles.filter(p=>p.following||(p.demo&&demos.includes(p.id))).flatMap(p=>p.gallery.map(m=>({p,m}))).sort((a,b)=>Date.parse(b.m.created_at||0)-Date.parse(a.m.created_at||0));
- return `<section class="section"><h1>Siguiendo</h1><div class="model-photos">${posts.map(({p,m})=>btn(`<img src="${esc(m.url)}" alt="Publicación de ${esc(p.name)}"><small>${esc(p.name)}</small>`,'photo',m.id,'model-tile')).join('')||'<p>Sigue un perfil desde su portafolio para ver aquí sus fotos.</p>'}</div>${link('Explorar modelos','directorio')}</section>`;
+ return `<section class="section"><h1>Siguiendo</h1><div class="model-photos">${posts.map(({p,m})=>`<article class="explore-shot">${btn(`<img src="${esc(m.url)}" alt="Abrir publicación de ${esc(p.name)}">`,'photo',m.id,'model-tile')}<div>${link(esc(p.name),'perfil/'+p.id,'shot-author')}</div></article>`).join('')||'<p>Sigue un perfil desde su portafolio para ver aquí sus fotos.</p>'}</div>${link('Explorar modelos','directorio')}</section>`;
 }

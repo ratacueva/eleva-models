@@ -48,15 +48,34 @@ async function render(){if($('#site').hidden)return;let seq=++revision;nav();let
  }catch(e){if(seq===revision)main.textContent=e.message}}
 function contract(plan='Básico'){if(!plans[plan])plan='Básico';modal(`<div class="kicker">Contratación manual</div><h2>Publicar anuncio</h2><ol><li>Elige tu plan: ${state.me?.role==='creadora'?esc(plan):select('Plan semanal','plan',Object.keys(plans),plan)}</li><li>Contacta al administrador por Telegram.</li><li>Coordina el pago y los extras con @sktr_wyst.</li><li>El administrador activa tu anuncio cuando tu perfil está listo.</li></ol>${state.me?.role==='creadora'?form('requestPlan',select('Solicitar plan','plan',Object.keys(plans),plan),'Enviar solicitud a administración'):''}${tg()}`)} 
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-action]');if(!b)return;const a=b.dataset.action,id=b.dataset.id;try{if(a==='gateRules'){modal('<h2>Términos y comunidad</h2>'+termsDetails());return}if(['storyPrev','storyForward','storyPause'].includes(a))return;if(studioActions.includes(a))await studioAction(a,id);else if(['discoveryMode','stylePreference','discoveryView'].includes(a))discoveryAction(a,id);else if(['follow','followingList','modelContact','report','closeReport'].includes(a))await profileAction(a,id);else if(a==='contract')contract(id);else if(a==='zoom')modal(`<img class="portrait" src="${esc(id)}" alt="Fotografía ampliada">`);else if(['feedComments','feedLike','feedRepost','photo','photoLike','photoStyle','photoShot','photoSave','commentHeart','photoRepost','story','storyNext','storyLike','live','liveEmoji'].includes(a))await socialAction(a,id,b);else if(a==='contact'){const p=state.profiles.find(p=>p.id===id);if(p.contact){window.open('https://t.me/'+encodeURIComponent(p.contact),'_blank','noopener');await rpc('track_profile',{target:id,kind:'contact'})}}else if(a==='adminEmailProof')await accountAction(a,id);else if(a.startsWith('admin'))await adminAction(a,id);else await accountAction(a,id)}catch(err){toast(err.message)}});
-document.addEventListener('submit',async e=>{const f=e.target;if(!f.dataset.form)return;e.preventDefault();const b=e.submitter;b.disabled=true;try{if(['liveChat','photoComment'].includes(f.dataset.form)){await socialSubmit(f);return}if(f.dataset.form.startsWith('admin'))await adminSubmit(f);else await accountSubmit(f);close();await reload();await render()}catch(err){f.querySelector('.bad').textContent=err.message}finally{b.disabled=false}});
+document.addEventListener('submit',async e=>{const f=e.target;if(!f.dataset.form)return;e.preventDefault();const b=e.submitter;b.disabled=true;try{if(['liveChat','photoComment'].includes(f.dataset.form)){await socialSubmit(f);return}if(f.dataset.form.startsWith('admin'))await adminSubmit(f);else await accountSubmit(f);close();await reload();await render();if(['adminPlan','adminVerify'].includes(f.dataset.form)&&location.hash.split('/')[0]==='#panel'&&state.me?.role==='admin'){try{await adminAction('adminAccount',f.dataset.id)}catch(error){toast('Cambio guardado. '+error.message)}}}catch(err){f.querySelector('.bad').textContent=err.message}finally{b.disabled=false}});
 $('#theme').onclick=()=>{const t=document.documentElement.dataset.theme==='dark'?'light':'dark';document.documentElement.dataset.theme=t;localStorage.setItem('eleva-theme',t);nav()};
 $('#close').onclick=close;
 addEventListener('scroll',()=>{$('header').classList.toggle('scrolled',scrollY>8);if(!reduced.matches&&scrollY<800)$('.hero')?.style.setProperty('--offset',Math.min(18,scrollY*.07)+'px')},{passive:true});
 async function recordVisit(){if(!location.hash.startsWith('#perfil/'))return;const id=location.hash.split('/')[1];remember('visited',id);if(previews.some(p=>p.id===id)){sessionStorage.setItem('visits-'+id,String(Number(sessionStorage.getItem('visits-'+id)||0)+1))}else if(state.profiles.some(p=>p.id===id)){state.visit={target:id,token:crypto.randomUUID()};await Promise.all([rpc('track_profile',{target:id,kind:'visit'}),rpc('visit_session',{target:id,visit_id:state.visit.token})])}}
 addEventListener('hashchange',async(event)=>{close();try{if(state.db)await reload();const oldParts=new URL(event.oldURL).hash.split('/'),nextParts=location.hash.split('/');if(oldParts[0]!==nextParts[0]||oldParts[1]!==nextParts[1])await recordVisit()}catch(e){toast(e.message)}await render()});
-// Refresh expiring signed links and listings while the directory stays open.
-setInterval(async()=>{if(document.hidden||$('#dialog').open||!state.db||$('#site').hidden||location.hash.split('/')[0]==='#panel')return;
- const y=scrollY;try{await reload();await render();scrollTo(0,y)}catch(e){toast(e.message)}},60000);
+// Re-read the shared directory when returning from another browser or tab.
+let refreshingListings=false,focusRefresh;
+async function refreshListings(){
+ if(refreshingListings||document.hidden||$('#dialog').open||!state.db||$('#site').hidden||location.hash.split('/')[0]==='#panel')return;
+ if(document.activeElement?.matches('input,select,textarea'))return;
+ const route=location.hash;
+ refreshingListings=true;
+ try{
+  await reload();
+  if(location.hash!==route||document.hidden||$('#dialog').open||document.activeElement?.matches('input,select,textarea'))return;
+  const y=scrollY;
+  await render();
+  if(location.hash===route)scrollTo(0,y);
+ }catch(e){toast(e.message)}finally{refreshingListings=false}
+}
+function queueDirectoryRefresh(){
+ if(!['','#inicio','#directorio','#siguiendo'].includes(location.hash))return;
+ clearTimeout(focusRefresh);focusRefresh=setTimeout(refreshListings,180);
+}
+addEventListener('focus',queueDirectoryRefresh);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)queueDirectoryRefresh()});
+setInterval(refreshListings,60000);
 async function openSite(){sessionStorage.setItem('eleva-adult','yes');$('#gate').hidden=true;$('#site').hidden=false;state.profiles=previews;await render();try{await connect();await reload();await recordVisit();await render()}catch(e){toast(e.message)}}
 $('#adult').onclick=openSite;if(sessionStorage.getItem('eleva-adult')==='yes')openSite();else $('#gate').hidden=false;
 export {render};

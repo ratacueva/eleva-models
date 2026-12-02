@@ -1,7 +1,7 @@
 import {termsDetails} from './community.js';
 import {welcome,blockedPanel,creatorTools} from './studio.js';
 import {previews} from './preview.js';
-import {$,esc,state,plans,btn,tg,link,select,input,form,modal,toast,checked,rpc,when} from './ui.js';
+import {listingStatus,$,esc,state,plans,btn,tg,link,select,input,form,modal,toast,checked,rpc,when} from './ui.js';
 import {render} from './app.js';
 let channel=null, refreshTimer;
 function need(){if(!state.db)throw Error('Las cuentas están disponibles en la versión conectada de ELEVA.');if(!state.user){auth(false);return false}if(state.me?.status!=='activa')throw Error('Tu cuenta está '+(state.me?.status||'pendiente')+'.');return true}
@@ -54,9 +54,9 @@ async function accountPanel(requested='resumen'){
  else if(tab==='borradores'||tab==='disponibilidad')body=await creatorTools(p,[],tab);
  else{
   const rows=await checked(state.db.from('media').select('*').eq('owner_id',p.id).order('created_at'));
-  const current=new Date(p.expires_at)>Date.now();
-  const visible=current&&p.published&&p.verification==='verificada'&&rows.some(x=>x.kind==='foto');
-  if(tab==='resumen')body=welcome(p)+`<div class="box"><h3>Mi anuncio</h3><p>${visible?'Visible en el directorio':'Pausado'} · ${esc(p.verification)}</p><p>Plan: ${esc(p.plan||'Sin plan')} · inicio ${when(p.starts_at)} · vence ${when(p.expires_at)}</p>${p.last_reason?`<p>Última revisión: ${esc(p.last_reason)}</p>`:''}<div class="row">${btn('Editar perfil','edit')}${btn(visible?'Pausar':'Activar anuncio',visible?'pausar':'activar')}${visible?btn('Subir al inicio','subir'):''}${p.verification!=='verificada'?btn('Solicitar verificación','verificar'):''}</div><p>Coordina tu verificación y la activación del plan con administración.</p>${tg()}</div>`;
+  const {ready,visible,html:listing}=listingStatus(p,rows);
+
+  if(tab==='resumen')body=welcome(p)+`<div class="box"><h3>Mi anuncio</h3>${listing}<p>Plan: ${esc(p.plan||'Sin plan')} · inicio ${when(p.starts_at)} · vence ${when(p.expires_at)}</p>${p.last_reason?`<p>Última revisión: ${esc(p.last_reason)}</p>`:''}<div class="row">${btn('Editar perfil','edit')}${visible?btn('Pausar','pausar'):ready?btn('Activar anuncio','activar', '', 'gold'):''}${rows.some(m=>m.kind==='foto')?'':btn('Añadir foto','foto')}${visible?btn('Subir al inicio','subir'):''}${!['verificada','en revisión'].includes(p.verification)?btn('Solicitar verificación','verificar'):''}</div>${visible?link('Ver mi perfil publicado','perfil/'+p.id):tg()}</div>`;
   else{
    const items=rows.filter(x=>tab==='historias'?x.kind==='historia'&&new Date(x.ends_at)>Date.now():x.kind==='foto');
    const media=tab==='membresia'?items:await withUrls(items),photos=media.filter(x=>x.kind==='foto');

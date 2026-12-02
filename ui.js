@@ -11,6 +11,17 @@ const select=(t,n,opts,v='')=>`<label>${t}<select name="${n}">${opts.map(o=>`<op
 const form=(a,s,t,id='')=>`<form data-form="${a}" data-id="${esc(id)}">${s}<button class="gold">${t}</button><span class="bad" role="alert"></span></form>`;
 const modal=s=>{const d=$('#dialog');$('#body').innerHTML=s;if(!d.open)d.showModal()};
 const close=()=>$('#dialog').close();
+export function listingStatus(p,media){
+ const missing=[];
+ if(p.status!=='activa')missing.push('La cuenta debe estar activa.');
+ if(!p.plan||!(Date.parse(p.expires_at)>Date.now()))missing.push('Falta una membresía vigente.');
+ if(p.verification!=='verificada')missing.push(p.verification==='en revisión'?'La identidad está en revisión.':'Falta la aprobación de identidad en administración.');
+ if(!media.some(m=>m.kind==='foto'))missing.push('Falta una foto de galería en Mi panel → Publicaciones. Las historias y los borradores se guardan por separado.');
+ const ready=missing.length===0,visible=ready&&p.published;
+ const title=visible?'Visible en Inicio y Explorar':ready?'Listo para activar':'Pendiente de publicación';
+ const help=missing.length?'<ul>'+missing.map(message=>'<li>'+message+'</li>').join('')+'</ul>':visible?'':'<p>La modelo puede pulsar Activar anuncio en Mi panel → Resumen con su membresía actual.</p>';
+ return {ready,visible,html:'<div class="listing-status"><strong>'+title+'</strong>'+help+'</div>'};
+}
 let timer;const toast=t=>{clearTimeout(timer);$('#toast').textContent=t;timer=setTimeout(()=>$('#toast').textContent='',5000)};
 const checked=async q=>{const {data,error}=await q;if(error)throw Error(error.message);return data};
 const rpc=(name,args={})=>checked(state.db.rpc(name,args));

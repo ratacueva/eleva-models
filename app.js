@@ -2,7 +2,7 @@ import {syncNotices} from './notices.js';
 import {syncSupport} from './support-client.js';
 import {support} from './community.js';
 import {studioActions,studioAction} from './studio.js';
-import {homeCards,homeOrderControl,directory,discoveryAction,followingFeed,remember} from './discovery.js';
+import {homeCards,homeCount,genderControl,homeOrderControl,directory,discoveryAction,followingFeed,remember} from './discovery.js';
 import {storySeen} from './stories.js';
 import {watchFeed,storyProfiles,socialAction,socialSubmit,repostSection} from './social.js';
 import {profileView,profileAction} from './profile.js';
@@ -14,10 +14,10 @@ const main=$('#main');const reduced=matchMedia('(prefers-reduced-motion:reduce)'
 let sectionObserver,revision=0;
 const section=(id,k,t,body)=>`<section class="section" id="${id}"><div class="kicker">${k}</div><h2>${t}</h2>${body}</section>`;
 function homepage(){
- const profiles=state.profiles,stories=storyProfiles();
+ const stories=storyProfiles();
  return `<div class="home-feed"><section class="story-rail" aria-label="Historias"><div class="rail-title"><h2>Historias de hoy</h2></div><div class="stories">${stories.map(p=>btn(`<span class="ring ${storySeen(p)?'seen':''}">${image(p)}</span><strong>${esc(p.name.split(' ')[0])}</strong>${p.demo?'<small>Muestra</small>':''}`,'story',p.id,'story')).join('')}</div></section>
  <section class="live-strip"><div class="live-intro"><span class="broadcast-symbol" aria-hidden="true">◉</span><div><h2>Sala en vivo</h2><small>Vista previa interactiva</small></div></div><div class="live-host"><img src="/assets/model-1.jpg" alt=""><div><strong>El estudio</strong><small>Chat y reacciones de prueba</small></div></div>${btn('Entrar a la demo →','live','','gold')}</section>
- <section class="home-portfolios"><div class="heading"><div><h1>Portafolios <em>editoriales</em></h1><p class="sub">${profiles.length} ${state.preview?'perfiles de muestra':'perfiles publicados'}</p></div>${homeOrderControl()}</div><div id="home-grid">${homeCards()}</div><div class="home-discover">${link('Explorar con filtros →','directorio')}</div></section></div>`;
+ <section class="home-portfolios"><div class="heading"><div><h1>Explorar <em>perfiles</em></h1><p class="sub" id="home-count" aria-live="polite">${homeCount()}</p></div>${homeOrderControl()}</div>${genderControl()}<div id="home-grid">${homeCards()}</div><div class="home-discover">${link('Explorar con filtros →','directorio')}</div></section></div>`;
 }
 function nav(){
  syncSupport(state.user?.id||null);syncNotices(state.me?.status==='activa'?state.user?.id||null:null);
@@ -32,7 +32,7 @@ function nav(){
  $('#theme').textContent=document.documentElement.dataset.theme==='dark'?'☀':'☾';
 }
 document.addEventListener('click',e=>{
- if(e.target.closest('[data-home-view]'))watchFeed();
+ if(e.target.closest('[data-home-view],[data-model-gender]'))watchFeed();
  const within=e.target.closest('.quick-menu');
  document.querySelectorAll('.quick-menu[open]').forEach(m=>{if(m!==within||e.target.closest('a,button'))m.open=false;});
 });
@@ -41,7 +41,7 @@ function animate(){sectionObserver?.disconnect();const items=[...main.querySelec
  main.querySelectorAll('[data-count]').forEach(el=>{const n=+el.dataset.count,start=performance.now();function tick(t){const f=reduced.matches?1:Math.min(1,(t-start)/650);el.textContent=Math.round(n*f);if(f<1)requestAnimationFrame(tick)}requestAnimationFrame(tick)})}
 async function render(){if($('#site').hidden)return;let seq=++revision;nav();let hash=location.hash.slice(1),html='';stopAdmin();try{
  if(hash.split('/')[0]==='panel')html=state.me?.role==='admin'?await adminPanel():await accountPanel(hash.split('/')[1]);
- else if(hash==='directorio')html=section('explorar','Casting & portafolios','Explorar <em>modelos</em>',directory())+await repostSection();
+ else if(hash==='directorio')html=section('explorar','Directorio','Explorar <em>modelos</em>',directory())+await repostSection();
  else if(['planes','como','verificacion','faq','contacto','ayuda'].includes(hash))html=support(hash);
  else if(hash==='siguiendo')html=followingFeed();
  else if(hash==='favoritos')html=section('guardados','Tu selección','Mis favoritos',state.user?`<div class="grid">${state.profiles.filter(p=>state.favs.has(p.id)).map(card).join('')||'<p>Aún no tienes favoritos visibles.</p>'}</div>`:btn('Iniciar sesión','login'));

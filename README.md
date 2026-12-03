@@ -84,3 +84,11 @@ Ejecuta `Actualizar-Supabase.cmd` para instalar `202612020002_follow_notices.sql
 
 Soporte IA aparece a la derecha después de entrar al sitio. Las preguntas habituales se resuelven con el catálogo de ELEVA. Para interpretar otras formulaciones, configura `OPENAI_API_KEY` en el `.env` del servidor y reinícialo. Puedes elegir el modelo mediante `OPENAI_SUPPORT_MODEL`. Cuando la consulta queda fuera del catálogo o el servicio no está disponible, el chat ofrece el contacto de administración por Telegram.
 
+
+## Información pública de modelos
+
+Desde **Mi panel → Resumen → Editar perfil**, indica tu ciudad y distrito actuales en Perú, tu país de origen y, si deseas, tu género. Puedes marcar cualquier combinación de **Videollamadas**, **Pack de álbum** y **Servicio presencial**. Guarda los cambios para que aparezcan en tu perfil publicado. Los perfiles antiguos siguen disponibles en **Todos** hasta que indiquen su género.
+
+En **Inicio** y **Explorar**, el filtro se aplica tanto a modelos como a publicaciones. El indicador de conexión se actualiza mientras ELEVA está abierta. Si se cierra el navegador sin cerrar sesión, la presencia caduca tras 90 segundos desde la última señal y se refleja en la próxima consulta. Los perfiles de muestra no anuncian conexión real.
+
+En Windows, ejecuta **Actualizar-Supabase.cmd** para aplicar la migración `202612020003_model_directory.sql` al proyecto conectado. Después abre **Iniciar.cmd**. Para comprobar los cambios entre dos cuentas, abre la misma dirección local en ambos navegadores.

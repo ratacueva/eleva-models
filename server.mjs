@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
 const root=path.dirname(fileURLToPath(import.meta.url));
 const types={html:'text/html',js:'text/javascript',css:'text/css',jpg:'image/jpeg',woff2:'font/woff2'};
-const files=new Set(['index.html','terminos-y-condiciones.html','terminos.css','style.css','theme.js','app.js','account.js','admin.js','ui.js','preview.js','profile.js','social.js','discovery.js','studio.js','stories.js','community.js','notices.js','support-client.js','asistencia.css']);
+const files=new Set(['index.html','terminos-y-condiciones.html','terminos.css','style.css','theme.js','app.js','account.js','presence.js','admin.js','ui.js','preview.js','profile.js','social.js','discovery.js','studio.js','stories.js','community.js','notices.js','support-client.js','asistencia.css']);
 const server=http.createServer(async(req,res)=>{
  try {
   let name=new URL(req.url,'http://localhost').pathname.slice(1)||'index.html';

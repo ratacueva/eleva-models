@@ -1,5 +1,5 @@
 import {draftShelf} from './studio.js';
-import {membership,state,esc,rpc,btn,link,modal,close,checked} from './ui.js';
+import {modelGenders,modelLocation,originBadge,connectionBadge,servicesList,membership,state,esc,rpc,btn,link,modal,close,checked} from './ui.js';
 import {accountAction} from './account.js';
 import {render} from './app.js';
 const reasons=['Contenido Sexual Infantil','Contenido dañino','Autolesión o daño físico inminente','Infracción de derechos de autor o marcas comerciales','Publicación de información privada','Contenido sospechoso, estafa o spam','Información engañosa','Contenido ilegal según la legislación local'];
@@ -21,7 +21,7 @@ async function profileView(p,previewDetails,requested="publicaciones"){
  else content=`<div class="model-photos">${p.gallery.map((m,i)=>btn(`<img src="${esc(m.url)}" alt="Fotografía ${i+1} de ${esc(p.name)}" loading="lazy">`,'photo',m.id,'model-tile')).join('')}</div>`;
  const navigation=Object.entries(tabs).map(([key,title])=>`<a href="#perfil/${esc(p.id)}/${key}" ${tab===key?'aria-current="page"':''}>${title}</a>`).join('');
  return `<article class="model-page"><div class="model-banner"><img alt="" src="${esc(hero)}"></div><div class="model-layout"><aside class="model-info">
- <img class="model-avatar" src="${esc(p.cover)}" alt="Retrato de ${esc(p.name)}">${membership(p)}<h1>${esc(p.name)}</h1><p class="model-location">${esc([p.specialty,p.city].filter(Boolean).join(' · '))}</p><p>${esc(p.bio)}</p>
+ <img class="model-avatar" src="${esc(p.cover)}" alt="Retrato de ${esc(p.name)}">${membership(p)}<h1>${esc(p.name)}</h1><p class="model-location">${esc([p.specialty,modelLocation(p)].filter(Boolean).join(' · '))}</p><div class="profile-details">${originBadge(p)}${connectionBadge(p)}${modelGenders[p.profile_gender]?`<span>${esc(modelGenders[p.profile_gender])}</span>`:''}</div><p>${esc(p.bio)}</p>${servicesList(p)}
  ${web?`<a class="model-web" href="${esc(web.href)}" target="_blank" rel="noopener noreferrer">${esc(web.host+web.pathname.replace(/\/$/,''))} ↗</a>`:''}
  <div class="model-actions">${p.stories.length?btn("✨ Ver historia","story",p.id):""}${own?'':btn(details.is_following?'Siguiendo · dejar de seguir':'Seguir','follow',p.id,'gold')}${p.demo?'':btn(state.favs.has(p.id)?'Guardado en favoritos':'Guardar favorito','favorite',p.id)}${p.contact?btn('Contactar a '+esc(first),'modelContact',p.id):''}</div>
  <dl class="model-metrics"><div><dt>Visitas al perfil</dt><dd>${details.visits}</dd></div><div><dt>Seguidores</dt><dd>${details.followers}</dd></div><div><dt>${btn('Siguiendo','followingList',p.id,'model-text')}</dt><dd>${details.following}</dd></div></dl>

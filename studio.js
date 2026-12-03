@@ -72,7 +72,7 @@ export async function studioAction(a,id){
   const gallery=visible.filter(x=>x.kind==='foto').sort((a,b)=>Number(b.id===p.pinned_photo)-Number(a.id===p.pinned_photo));
   if(!gallery.length){toast('Añade una foto a tu galería para revisar tu perfil.');return;}
   const summary=await rpc('profile_summary',{target:p.id});
-  const html=await profileView({...p,gallery,slots:await slots(),cover:(gallery.find(x=>x.id===p.directory_cover)||gallery[0]).url,stories:visible.filter(x=>x.kind==='historia')},summary||{visits:0,followers:0,following:0,joined:p.created_at,website:p.website,banner_photo:p.banner_photo});
+  const html=await profileView({...p,online:state.profiles.find(row=>row.id===p.id)?.online,gallery,slots:await slots(),cover:(gallery.find(x=>x.id===p.directory_cover)||gallery[0]).url,stories:visible.filter(x=>x.kind==='historia')},summary||{visits:0,followers:0,following:0,joined:p.created_at,website:p.website,banner_photo:p.banner_photo});
   modal('<div class="kicker">Vista previa para visitantes</div><div class="public-preview">'+html+'</div>');
   document.querySelectorAll('.public-preview button,.public-preview a').forEach(el=>{el.tabIndex=-1;el.style.pointerEvents='none';if(el.tagName==='BUTTON')el.disabled=true;});return;}
  case 'cover':case 'pin':await rpc('choose_photo',{target:id||null,purpose:a});break;
